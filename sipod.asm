@@ -6,8 +6,8 @@
     mem_0090 = 0x90
     mem_0091 = 0x91
     mem_0096 = 0x96
-    mem_00a5 = 0xa5
-    mem_00b1 = 0xb1
+    mem_00a5_iec_bsour1 = 0xa5
+    mem_00b1_iec_count = 0xb1
     mem_00b3 = 0xb3
     mem_00b7 = 0xb7
     mem_00ff = 0xff
@@ -24,59 +24,38 @@
     lab_c38b = 0xc38b
     mem_e810 = 0xe810
     mem_e811 = 0xe811
-    mem_e812 = 0xe812
+    pia1_portb = 0xe812   ;PIA 1 Port B
     mem_e813 = 0xe813
     mem_e820 = 0xe820
     mem_e821 = 0xe821
     mem_e822 = 0xe822
     mem_e823 = 0xe823
-    mem_e840 = 0xe840
-    mem_e841 = 0xe841
-    mem_e843 = 0xe843
+    via_portb = 0xe840    ;VIA Port B
+    via_porta = 0xe841    ;VIA Port A
+    via_ddra = 0xe843     ;VIA DDR A
     mem_e844 = 0xe844
     mem_e845 = 0xe845
-    mem_e84b = 0xe84b
-    mem_e84e = 0xe84e
-    mem_e84f = 0xe84f
+    via_acr = 0xe84b      ;VIA ACR
     mem_e84c = 0xe84c
-    mem_e84d = 0xe84d
+    mem_e84e = 0xe84e
+    mem_e84f_via_porta = 0xe84f
+    via_ifr = 0xe84d      ;VIA IFR
     mem_ffa5 = 0xffa5
-    sub_ffd2 = 0xffd2
+    sub_ffd2 = 0xffd2     ;KERNAL Send a char to the current output device
     mem_fffe = 0xfffe
 
-    .byte 0x01              ;03ff  01          UNKNOWN 0x01
-    .byte 0x04              ;0400  04          UNKNOWN 0x04
-    .byte 0x1d              ;0401  1d          UNKNOWN 0x1d
-    .byte 0x04              ;0402  04          UNKNOWN 0x04
-    .byte 0xff              ;0403  ff          UNKNOWN 0xff
-    .byte 0xff              ;0404  ff          UNKNOWN 0xff
-    .byte 0x9e              ;0405  9e          UNKNOWN 0x9e
-    .byte 0x20              ;0406  20          UNKNOWN 0x20 ' '
-    .byte 0x31              ;0407  31          UNKNOWN 0x31 '1'
-    .byte 0x30              ;0408  30          UNKNOWN 0x30 '0'
-    .byte 0x35              ;0409  35          UNKNOWN 0x35 '5'
-    .byte 0x36              ;040a  36          UNKNOWN 0x36 '6'
-    .byte 0x20              ;040b  20          UNKNOWN 0x20 ' '
-    .byte 0x3a              ;040c  3a          UNKNOWN 0x3a ':'
-    .byte 0x20              ;040d  20          UNKNOWN 0x20 ' '
-    .byte 0x28              ;040e  28          UNKNOWN 0x28 '('
-    .byte 0x43              ;040f  43          UNKNOWN 0x43 'C'
-    .byte 0x29              ;0410  29          UNKNOWN 0x29 ')'
-    .byte 0x20              ;0411  20          UNKNOWN 0x20 ' '
-    .byte 0x4d              ;0412  4d          UNKNOWN 0x4d 'M'
-    .byte 0x47              ;0413  47          UNKNOWN 0x47 'G'
-    .byte 0x20              ;0414  20          UNKNOWN 0x20 ' '
-    .byte 0x42              ;0415  42          UNKNOWN 0x42 'B'
-    .byte 0x49              ;0416  49          UNKNOWN 0x49 'I'
-    .byte 0x47              ;0417  47          UNKNOWN 0x47 'G'
-    .byte 0x4e              ;0418  4e          UNKNOWN 0x4e 'N'
-    .byte 0x45              ;0419  45          UNKNOWN 0x45 'E'
-    .byte 0x4c              ;041a  4c          UNKNOWN 0x4c 'L'
-    .byte 0x4c              ;041b  4c          UNKNOWN 0x4c 'L'
-    .byte 0x00              ;041c  00          UNKNOWN 0x00
-    .byte 0x00              ;041d  00          UNKNOWN 0x00
-    .byte 0x00              ;041e  00          UNKNOWN 0x00
-    .byte 0xea              ;041f  ea          UNKNOWN 0xea
+    .word 0x0401 ;PRG file start address
+
+;65535 SYS 1056 : (C) MG BIGNELL
+    .word lab_041d
+    .word 0xffff                      ;Line number 65535
+    .byte 0x9e                        ;SYS
+    .ascii " 1056 : (C) MG BIGNELL"   ;1056 = lab_0420
+    .byte 0                           ;End of BASIC line
+lab_041d:
+    .byte 0                           ;End of BASIC line
+    .byte 0                           ;End of BASIC program
+    nop
 
 lab_0420:
     nop                     ;0420  ea
@@ -84,43 +63,50 @@ lab_0420:
     nop                     ;0422  ea
     nop                     ;0423  ea
     nop                     ;0424  ea
+
     lda mem_e84c            ;0425  ad 4c e8
     sta mem_0daa            ;0428  8d aa 0d
+
     lda #0x93               ;042b  a9 93
     jsr sub_ffd2            ;042d  20 d2 ff
+
     lda #0x8e               ;0430  a9 8e
     jsr sub_ffd2            ;0432  20 d2 ff
+
     lda #0x0e               ;0435  a9 0e
     sta mem_e84c            ;0437  8d 4c e8
-    ldx #0x7e               ;043a  a2 7e
-    ldy #0x0a               ;043c  a0 0a
+
+    ldx #<mem_0a7e_splash   ;043a  a2 7e
+    ldy #>mem_0a7e_splash   ;043c  a0 0a
     stx mem_0001            ;043e  86 01
     sty mem_0002            ;0440  84 02
+
     lda #0x3c               ;0442  a9 3c
     sta mem_e813            ;0444  8d 13 e8
-    ldy #0x00               ;0447  a0 00
 
-lab_0449:
+    ldy #0x00               ;0447  a0 00
+lab_0449_splash_loop:
     lda [mem_0001],y        ;0449  b1 01
-    beq lab_0457            ;044b  f0 0a
+    beq lab_0457_splash_done;044b  f0 0a
     jsr sub_ffd2            ;044d  20 d2 ff
     iny                     ;0450  c8
-    bne lab_0449            ;0451  d0 f6
+    bne lab_0449_splash_loop;0451  d0 f6
     inc mem_0002            ;0453  e6 02
-    bne lab_0449            ;0455  d0 f2
+    bne lab_0449_splash_loop;0455  d0 f2
 
-lab_0457:
-    ldx #0xac               ;0457  a2 ac
-    ldy #0x0d               ;0459  a0 0d
+lab_0457_splash_done:
+    ldx #<mem_0dac          ;0457  a2 ac
+    ldy #>mem_0dac          ;0459  a0 0d
     stx mem_0001            ;045b  86 01
     sty mem_0002            ;045d  84 02
+
     lda #0x00               ;045f  a9 00
-    sta mem_e843            ;0461  8d 43 e8
-    sta mem_e84f            ;0464  8d 4f e8
+    sta via_ddra            ;0461  8d 43 e8
+    sta mem_e84f_via_porta  ;0464  8d 4f e8
     sta mem_0096            ;0467  85 96
     sta mem_0dab            ;0469  8d ab 0d
-    ldx #0x09               ;046c  a2 09
 
+    ldx #0x09               ;046c  a2 09
 lab_046e:
     sta mem_0d74,x          ;046e  9d 74 0d
     sta mem_0d7e,x          ;0471  9d 7e 0d
@@ -129,11 +115,12 @@ lab_046e:
     sta mem_0d9c,x          ;047a  9d 9c 0d
     dex                     ;047d  ca
     bpl lab_046e            ;047e  10 ee
+
     lda mem_e84c            ;0480  ad 4c e8
     and #0xfe               ;0483  29 fe
     sta mem_e84c            ;0485  8d 4c e8
-    ldx #0xd6               ;0488  a2 d6
-    ldy #0x04               ;048a  a0 04
+    ldx #<lab_04d6          ;0488  a2 d6
+    ldy #>lab_04d6          ;048a  a0 04
     lda mem_fffe            ;048c  ad fe ff
     cmp #0x6b               ;048f  c9 6b
     beq lab_04a3            ;0491  f0 10
@@ -159,28 +146,29 @@ lab_04b5:
     sta mem_e84e            ;04b8  8d 4e e8
     jsr sub_08f1            ;04bb  20 f1 08
 
-lab_04be:
+lab_04be_main_loop:
     sei                     ;04be  78
     lda #0x00               ;04bf  a9 00
-    sta mem_0d72            ;04c1  8d 72 0d
-    sta mem_0d73            ;04c4  8d 73 0d
+    sta mem_0d72_fa         ;04c1  8d 72 0d
+    sta mem_0d73_sa         ;04c4  8d 73 0d
     sta mem_00b7            ;04c7  85 b7
     sta mem_00ff            ;04c9  85 ff
     cli                     ;04cb  58
 
-lab_04cc:
-    lda mem_e812            ;04cc  ad 12 e8
+lab_04cc_loop:
+    lda pia1_portb          ;04cc  ad 12 e8
     cmp #0xef               ;04cf  c9 ef
-    bne lab_04cc            ;04d1  d0 f9
+    bne lab_04cc_loop       ;04d1  d0 f9
+    ;lab_0811 is right before sipod message print
     jmp lab_0811            ;04d3  4c 11 08
 
 lab_04d6:
-    lda mem_e84f            ;04d6  ad 4f e8
+    lda mem_e84f_via_porta  ;04d6  ad 4f e8
     ror a                   ;04d9  6a
     bcs lab_0527            ;04da  b0 4b
     bit mem_00ff            ;04dc  24 ff
     bpl lab_04e6            ;04de  10 06
-    jsr sub_07f6            ;04e0  20 f6 07
+    jsr sub_07f6_datalo     ;04e0  20 f6 07
     jsr sub_0ce4            ;04e3  20 e4 0c
 
 lab_04e6:
@@ -192,7 +180,7 @@ lab_04e6:
     tsx                     ;04f0  ba
     lda mem_0102,x          ;04f1  bd 02 01
     tax                     ;04f4  aa
-    lda mem_00a5            ;04f5  a5 a5
+    lda mem_00a5_iec_bsour1 ;04f5  a5 a5
     sta mem_0d9c,x          ;04f7  9d 9c 0d
     lda mem_0096            ;04fa  a5 96
     sta mem_0d7e,x          ;04fc  9d 7e 0d
@@ -228,32 +216,33 @@ lab_0527:
     tay                     ;0528  a8
     pla                     ;0529  68
     tax                     ;052a  aa
-    lda mem_e841            ;052b  ad 41 e8
+    lda via_porta           ;052b  ad 41 e8
     pla                     ;052e  68
     rti                     ;052f  40
 
 lab_0530:
-    jsr sub_06a4            ;0530  20 a4 06
+    jsr sub_06a4_acptr      ;0530  20 a4 06
     sei                     ;0533  78
-    sta mem_0d72            ;0534  8d 72 0d
+    sta mem_0d72_fa         ;0534  8d 72 0d
     jsr sub_0867            ;0537  20 67 08
-    lda mem_0d72            ;053a  ad 72 0d
-    cmp #0x3f               ;053d  c9 3f
-    beq lab_0545            ;053f  f0 04
-    cmp #0x5f               ;0541  c9 5f
-    bne lab_054b            ;0543  d0 06
+    lda mem_0d72_fa         ;053a  ad 72 0d
+    cmp #0x3f               ;053d  c9 3f      ;0x3f = UNLISTEN
+    beq lab_0545_unlisten   ;053f  f0 04
+    cmp #0x5f               ;0541  c9 5f      ;0x5f = UNTALK
+    bne lab_054b_untalk     ;0543  d0 06
 
-lab_0545:
+lab_0545_unlisten:
     jsr sub_08f4            ;0545  20 f4 08
-    jmp lab_04be            ;0548  4c be 04
+    jmp lab_04be_main_loop  ;0548  4c be 04
 
-lab_054b:
+lab_054b_untalk:
     ldy #0x14               ;054b  a0 14
 
 lab_054d:
-    lda mem_e84f            ;054d  ad 4f e8
-    cmp mem_e84f            ;0550  cd 4f e8
+    lda mem_e84f_via_porta  ;054d  ad 4f e8
+    cmp mem_e84f_via_porta  ;0550  cd 4f e8
     bne lab_054d            ;0553  d0 f8
+
     ror a                   ;0555  6a
     bcs lab_055d            ;0556  b0 05
     dey                     ;0558  88
@@ -262,40 +251,46 @@ lab_054d:
 
 lab_055d:
     lda #0x00               ;055d  a9 00
-    sta mem_0d73            ;055f  8d 73 0d
+    sta mem_0d73_sa         ;055f  8d 73 0d
     cli                     ;0562  58
     beq lab_0570            ;0563  f0 0b
 
 lab_0565:
     cli                     ;0565  58
-    jsr sub_06a4            ;0566  20 a4 06
+    jsr sub_06a4_acptr      ;0566  20 a4 06
     sei                     ;0569  78
-    sta mem_0d73            ;056a  8d 73 0d
+    sta mem_0d73_sa         ;056a  8d 73 0d
     jsr sub_0867            ;056d  20 67 08
 
 lab_0570:
-    lda mem_0d72            ;0570  ad 72 0d
+    lda mem_0d72_fa         ;0570  ad 72 0d
     and #0xe0               ;0573  29 e0
-    cmp #0x40               ;0575  c9 40
-    beq lab_05e4            ;0577  f0 6b
-    lda mem_e840            ;0579  ad 40 e8
-    ora #0x04               ;057c  09 04
-    sta mem_e840            ;057e  8d 40 e8
-    lda mem_0d73            ;0581  ad 73 0d
+    cmp #0x40               ;0575  c9 40      0x40 = TALK
+    beq lab_05e4_talk       ;0577  f0 6b
+
+    lda via_portb           ;0579  ad 40 e8
+    ora #0x04               ;057c  09 04      0x04 = IEEE-488 ATN
+    sta via_portb           ;057e  8d 40 e8
+
+    lda mem_0d73_sa         ;0581  ad 73 0d
     and #0xf0               ;0584  29 f0
-    cmp #0xe0               ;0586  c9 e0
+    cmp #0xe0               ;0586  c9 e0    CLOSE command (hi nib; low nib = secondary addr)
     bne lab_05c4            ;0588  d0 3a
+
+    ;command = CLOSE command (hi nib; low nib = secondary addr)
+
     ldx #0x0a               ;058a  a2 0a
 
 lab_058c:
     dex                     ;058c  ca
     bpl lab_0597            ;058d  10 08
-    ldy #0x05               ;058f  a0 05
-    jsr sub_098b            ;0591  20 8b 09
-    jmp lab_04be            ;0594  4c be 04
+
+    ldy #0x05               ;058f  a0 05      Y=5 FILE NOT FOUND IN INTERNAL TABLE
+    jsr sub_098b_print_msg  ;0591  20 8b 09
+    jmp lab_04be_main_loop  ;0594  4c be 04
 
 lab_0597:
-    lda mem_0d72            ;0597  ad 72 0d
+    lda mem_0d72_fa         ;0597  ad 72 0d
     and #0x1f               ;059a  29 1f
 
 lab_059c:
@@ -306,7 +301,7 @@ lab_059c:
     bmi lab_05c1            ;05a4  30 1b
 
 lab_05a6:
-    lda mem_0d73            ;05a6  ad 73 0d
+    lda mem_0d73_sa         ;05a6  ad 73 0d
     and #0x1f               ;05a9  29 1f
     cmp mem_0d92,x          ;05ab  dd 92 0d
     bne lab_058c            ;05ae  d0 dc
@@ -318,57 +313,63 @@ lab_05a6:
     sta mem_0d9c,x          ;05be  9d 9c 0d
 
 lab_05c1:
-    jmp lab_04be            ;05c1  4c be 04
+    jmp lab_04be_main_loop  ;05c1  4c be 04
 
 lab_05c4:
-    lda mem_0d72            ;05c4  ad 72 0d
+    lda mem_0d72_fa         ;05c4  ad 72 0d
     and #0xf8               ;05c7  29 f8
     cmp #0x28               ;05c9  c9 28
     bne lab_05da            ;05cb  d0 0d
-    lda mem_0d73            ;05cd  ad 73 0d
+
+    lda mem_0d73_sa         ;05cd  ad 73 0d
     and #0x6f               ;05d0  29 6f
-    cmp #0x6f               ;05d2  c9 6f
+    cmp #0x6f               ;05d2  c9 6f        0x6f = SECOND | Command
     bne lab_05da            ;05d4  d0 04
+
     lda #0x80               ;05d6  a9 80
     sta mem_00ff            ;05d8  85 ff
 
 lab_05da:
     cli                     ;05da  58
-    jsr sub_06a4            ;05db  20 a4 06
+    jsr sub_06a4_acptr      ;05db  20 a4 06
     jsr sub_0867            ;05de  20 67 08
     jmp lab_05da            ;05e1  4c da 05
 
-lab_05e4:
+lab_05e4_talk:
     cli                     ;05e4  58
     lda #0x34               ;05e5  a9 34
     sta mem_e821            ;05e7  8d 21 e8
-    lda mem_e840            ;05ea  ad 40 e8
-    and #0xfd               ;05ed  29 fd
-    sta mem_e840            ;05ef  8d 40 e8
-    lda mem_e840            ;05f2  ad 40 e8
-    ora #0x04               ;05f5  09 04
-    sta mem_e840            ;05f7  8d 40 e8
+
+    lda via_portb           ;05ea  ad 40 e8
+    and #0b11111101         ;05ed  29 fd
+    sta via_portb           ;05ef  8d 40 e8
+
+    lda via_portb           ;05f2  ad 40 e8
+    ora #0x04               ;05f5  09 04       0x04 = IEEE-488 ATN
+    sta via_portb           ;05f7  8d 40 e8
 
 lab_05fa:
-    lda mem_e84f            ;05fa  ad 4f e8
-    ror a                   ;05fd  6a
-    bcc lab_05fa            ;05fe  90 fa
-    jsr sub_07ed            ;0600  20 ed 07
-    jsr sub_0861            ;0603  20 61 08
-    jsr sub_07e4            ;0606  20 e4 07
-    ldx #0x0a               ;0609  a2 0a
+    lda mem_e84f_via_porta    ;05fa  ad 4f e8
+    ror a                     ;05fd  6a
+    bcc lab_05fa              ;05fe  90 fa
+    jsr sub_07ed_datahi       ;0600  20 ed 07
+    jsr sub_0861_delay        ;0603  20 61 08
+    jsr sub_07e4_clklo_maybe  ;0606  20 e4 07
 
+    ldx #0x0a               ;0609  a2 0a
 lab_060b:
     dex                     ;060b  ca
     bmi lab_062f            ;060c  30 21
-    lda mem_0d72            ;060e  ad 72 0d
+    lda mem_0d72_fa         ;060e  ad 72 0d
     and #0x1f               ;0611  29 1f
     cmp mem_0d88,x          ;0613  dd 88 0d
     bne lab_060b            ;0616  d0 f3
-    lda mem_0d73            ;0618  ad 73 0d
+
+    lda mem_0d73_sa         ;0618  ad 73 0d
     and #0x1f               ;061b  29 1f
     cmp mem_0d92,x          ;061d  dd 92 0d
     bne lab_060b            ;0620  d0 e9
+
     lda mem_0d74,x          ;0622  bd 74 0d
     beq lab_0651            ;0625  f0 2a
     lda mem_0d7e,x          ;0627  bd 7e 0d
@@ -382,16 +383,16 @@ lab_0631:
     dex                     ;0631  ca
     bpl lab_063c            ;0632  10 08
     ldy #0x03               ;0634  a0 03
-    jsr sub_098b            ;0636  20 8b 09
-    jmp lab_04be            ;0639  4c be 04
+    jsr sub_098b_print_msg  ;0636  20 8b 09   Y=3 TOO MANY FILE OPEN! MAX=10
+    jmp lab_04be_main_loop  ;0639  4c be 04
 
 lab_063c:
     lda mem_0d88,x          ;063c  bd 88 0d
     bne lab_0631            ;063f  d0 f0
-    lda mem_0d72            ;0641  ad 72 0d
+    lda mem_0d72_fa         ;0641  ad 72 0d
     and #0x1f               ;0644  29 1f
     sta mem_0d88,x          ;0646  9d 88 0d
-    lda mem_0d73            ;0649  ad 73 0d
+    lda mem_0d73_sa         ;0649  ad 73 0d
     and #0x1f               ;064c  29 1f
     sta mem_0d92,x          ;064e  9d 92 0d
 
@@ -402,7 +403,7 @@ lab_0651:
 lab_0655:
     sei                     ;0655  78
     jsr sub_0908            ;0656  20 08 09
-    sta mem_00a5            ;0659  85 a5
+    sta mem_00a5_iec_bsour1 ;0659  85 a5
     lda #0x01               ;065b  a9 01
     sta mem_00b7            ;065d  85 b7
     lda mem_0d74,x          ;065f  bd 74 0d
@@ -411,21 +412,21 @@ lab_0655:
     pha                     ;0667  48
     lda mem_0d7e,x          ;0668  bd 7e 0d
     pha                     ;066b  48
-    lda mem_00a5            ;066c  a5 a5
+    lda mem_00a5_iec_bsour1 ;066c  a5 a5
     sta mem_0d9c,x          ;066e  9d 9c 0d
     lda mem_0096            ;0671  a5 96
     sta mem_0d7e,x          ;0673  9d 7e 0d
     pla                     ;0676  68
     sta mem_0096            ;0677  85 96
     pla                     ;0679  68
-    sta mem_00a5            ;067a  85 a5
+    sta mem_00a5_iec_bsour1 ;067a  85 a5
 
 lab_067c:
     cli                     ;067c  58
-    jsr sub_07db            ;067d  20 db 07
+    jsr sub_07db_clkhi_maybe ;067d  20 db 07
 
 lab_0680:
-    bit mem_e84f            ;0680  2c 4f e8
+    bit mem_e84f_via_porta   ;0680  2c 4f e8
     bpl lab_0680            ;0683  10 fb
     jsr sub_072e            ;0685  20 2e 07
     lda mem_0d74,x          ;0688  bd 74 0d
@@ -438,190 +439,199 @@ lab_0680:
     lda mem_0d7e,x          ;0697  bd 7e 0d
     sta mem_0096            ;069a  85 96
     lda mem_0d9c,x          ;069c  bd 9c 0d
-    sta mem_00a5            ;069f  85 a5
+    sta mem_00a5_iec_bsour1 ;069f  85 a5
     jmp lab_067c            ;06a1  4c 7c 06
 
-sub_06a4:
+sub_06a4_acptr:
     lda #0x00               ;06a4  a9 00
-    sta mem_00b1            ;06a6  85 b1
-    jsr sub_07db            ;06a8  20 db 07
+    sta mem_00b1_iec_count  ;06a6  85 b1
+    jsr sub_07db_clkhi_maybe ;06a8  20 db 07
 
-lab_06ab:
-    jsr sub_07ff            ;06ab  20 ff 07
-    bpl lab_06ab            ;06ae  10 fb
+lab_06ab_acp00a:
+    jsr sub_07ff_debpia     ;06ab  20 ff 07
+    bpl lab_06ab_acp00a     ;06ae  10 fb
 
-lab_06b0:
+lab_06b0_eoiacp:
     lda #0x03               ;06b0  a9 03
     sta mem_e845            ;06b2  8d 45 e8
     sta mem_e844            ;06b5  8d 44 e8
     lda #0x00               ;06b8  a9 00
-    sta mem_e84b            ;06ba  8d 4b e8
-    jsr sub_07ed            ;06bd  20 ed 07
-    lda mem_e84d            ;06c0  ad 4d e8
+    sta via_acr             ;06ba  8d 4b e8
+    jsr sub_07ed_datahi     ;06bd  20 ed 07
+    lda via_ifr             ;06c0  ad 4d e8
 
-lab_06c3:
-    lda mem_e84d            ;06c3  ad 4d e8
+lab_06c3_acp00:
+    lda via_ifr             ;06c3  ad 4d e8
     and #0x40               ;06c6  29 40
-    bne lab_06d1            ;06c8  d0 07
-    jsr sub_07ff            ;06ca  20 ff 07
-    bmi lab_06c3            ;06cd  30 f4
-    bpl lab_06ed            ;06cf  10 1c
+    bne lab_06d1_acp00b     ;06c8  d0 07
+    jsr sub_07ff_debpia     ;06ca  20 ff 07
+    bmi lab_06c3_acp00      ;06cd  30 f4
+    bpl lab_06ed_acp01      ;06cf  10 1c
 
-lab_06d1:
-    lda mem_00b1            ;06d1  a5 b1
-    beq lab_06dd            ;06d3  f0 08
-    ldy #0x02               ;06d5  a0 02
-    jsr sub_098b            ;06d7  20 8b 09
-    jmp lab_04be            ;06da  4c be 04
+lab_06d1_acp00b:
+    lda mem_00b1_iec_count  ;06d1  a5 b1
+    beq lab_06dd_acp00c     ;06d3  f0 08
+    ldy #0x02               ;06d5  a0 02      Y=2 BAD DATA RECEIVED FROM VIC/C64
+    jsr sub_098b_print_msg  ;06d7  20 8b 09
+    jmp lab_04be_main_loop  ;06da  4c be 04
 
-lab_06dd:
-    jsr sub_07f6            ;06dd  20 f6 07
-    jsr sub_07db            ;06e0  20 db 07
+lab_06dd_acp00c:
+    jsr sub_07f6_datalo     ;06dd  20 f6 07
+    jsr sub_07db_clkhi_maybe ;06e0  20 db 07
     lda #0x40               ;06e3  a9 40
     ora mem_0096            ;06e5  05 96
     sta mem_0096            ;06e7  85 96
-    inc mem_00b1            ;06e9  e6 b1
-    bne lab_06b0            ;06eb  d0 c3
+    inc mem_00b1_iec_count  ;06e9  e6 b1
+    bne lab_06b0_eoiacp     ;06eb  d0 c3
 
-lab_06ed:
+;Do the byte transfer
+lab_06ed_acp01:
     lda #0x08               ;06ed  a9 08
-    sta mem_00b1            ;06ef  85 b1
+    sta mem_00b1_iec_count  ;06ef  85 b1
 
-lab_06f1:
-    lda mem_e84f            ;06f1  ad 4f e8
-    cmp mem_e84f            ;06f4  cd 4f e8
-    bne lab_06f1            ;06f7  d0 f8
+lab_06f1_acp03:
+    lda mem_e84f_via_porta  ;06f1  ad 4f e8
+    cmp mem_e84f_via_porta  ;06f4  cd 4f e8
+    bne lab_06f1_acp03      ;06f7  d0 f8
     asl a                   ;06f9  0a
-    bpl lab_06f1            ;06fa  10 f5
-    ror mem_00a5            ;06fc  66 a5
+    bpl lab_06f1_acp03      ;06fa  10 f5
+    ror mem_00a5_iec_bsour1 ;06fc  66 a5
 
-lab_06fe:
-    lda mem_e84f            ;06fe  ad 4f e8
-    cmp mem_e84f            ;0701  cd 4f e8
-    bne lab_06fe            ;0704  d0 f8
+lab_06fe_acp03a:
+    lda mem_e84f_via_porta  ;06fe  ad 4f e8
+    cmp mem_e84f_via_porta  ;0701  cd 4f e8
+    bne lab_06fe_acp03a     ;0704  d0 f8
     asl a                   ;0706  0a
-    bmi lab_06fe            ;0707  30 f5
-    dec mem_00b1            ;0709  c6 b1
-    bne lab_06f1            ;070b  d0 e4
+    bmi lab_06fe_acp03a     ;0707  30 f5
+    dec mem_00b1_iec_count  ;0709  c6 b1
+    bne lab_06f1_acp03      ;070b  d0 e4
+
     lda mem_00ff            ;070d  a5 ff
     bpl lab_071a            ;070f  10 09
     and #0x7f               ;0711  29 7f
     tay                     ;0713  a8
-    lda mem_00a5            ;0714  a5 a5
+    lda mem_00a5_iec_bsour1 ;0714  a5 a5
     sta [mem_0001],y        ;0716  91 01
     inc mem_00ff            ;0718  e6 ff
 
 lab_071a:
     lda #0x00               ;071a  a9 00
     sta mem_00b3            ;071c  85 b3
-    lda mem_e84f            ;071e  ad 4f e8
+    lda mem_e84f_via_porta  ;071e  ad 4f e8
     ror a                   ;0721  6a
     bcs lab_0728            ;0722  b0 04
     lda #0x80               ;0724  a9 80
     sta mem_00b3            ;0726  85 b3
 
 lab_0728:
-    jsr sub_07f6            ;0728  20 f6 07
-    lda mem_00a5            ;072b  a5 a5
+    jsr sub_07f6_datalo     ;0728  20 f6 07
+    lda mem_00a5_iec_bsour1 ;072b  a5 a5
     rts                     ;072d  60
 
 sub_072e:
     bit mem_0096            ;072e  24 96
     bvc lab_073c            ;0730  50 0a
 
-lab_0732:
-    jsr sub_07ff            ;0732  20 ff 07
-    bcs lab_0732            ;0735  b0 fb
+lab_0732_isr02:
+    jsr sub_07ff_debpia     ;0732  20 ff 07
+    bcs lab_0732_isr02      ;0735  b0 fb
 
-lab_0737:
-    jsr sub_07ff            ;0737  20 ff 07
-    bcc lab_0737            ;073a  90 fb
+lab_0737_isr03:
+    jsr sub_07ff_debpia     ;0737  20 ff 07
+    bcc lab_0737_isr03      ;073a  90 fb
 
 lab_073c:
     lda mem_0096            ;073c  a5 96
     and #0xbf               ;073e  29 bf
     beq lab_0748            ;0740  f0 06
     jsr sub_08e3            ;0742  20 e3 08
-    jmp lab_04be            ;0745  4c be 04
+    jmp lab_04be_main_loop  ;0745  4c be 04
 
 lab_0748:
-    jsr sub_07e4            ;0748  20 e4 07
-    ldy #0x03               ;074b  a0 03
+    jsr sub_07e4_clklo_maybe ;0748  20 e4 07
 
+    ldy #0x03               ;074b  a0 03
 lab_074d:
     dey                     ;074d  88
     bne lab_074d            ;074e  d0 fd
-    lda #0x08               ;0750  a9 08
-    sta mem_00b1            ;0752  85 b1
 
-lab_0754:
-    lda mem_e84f            ;0754  ad 4f e8
-    cmp mem_e84f            ;0757  cd 4f e8
-    bne lab_0754            ;075a  d0 f8
+    ;Set to send data
+    lda #0x08               ;0750  a9 08
+    sta mem_00b1_iec_count  ;0752  85 b1
+
+lab_0754_isr01:
+    lda mem_e84f_via_porta  ;0754  ad 4f e8
+    cmp mem_e84f_via_porta  ;0757  cd 4f e8
+    bne lab_0754_isr01      ;075a  d0 f8
+
     asl a                   ;075c  0a
     bcs lab_0767            ;075d  b0 08
+
+;TODO PA7 = DATA?
+
     ldy #0x04               ;075f  a0 04
-    jsr sub_098b            ;0761  20 8b 09
-    jmp lab_04be            ;0764  4c be 04
+    jsr sub_098b_print_msg  ;0761  20 8b 09   Y=4 VIC/C64 HOLDING DATA LINE LOW!
+    jmp lab_04be_main_loop  ;0764  4c be 04
 
 lab_0767:
-    ror mem_00a5            ;0767  66 a5
-    bcs lab_0770            ;0769  b0 05
-    jsr sub_07f6            ;076b  20 f6 07
-    bne lab_0773            ;076e  d0 03
+    ror mem_00a5_iec_bsour1 ;0767  66 a5
+    bcs lab_0770_isrhi      ;0769  b0 05
+    jsr sub_07f6_datalo     ;076b  20 f6 07
+    bne lab_0773_isrclk     ;076e  d0 03
 
-lab_0770:
-    jsr sub_07ed            ;0770  20 ed 07
+lab_0770_isrhi:
+    jsr sub_07ed_datahi     ;0770  20 ed 07
 
-lab_0773:
-    jsr sub_07db            ;0773  20 db 07
+lab_0773_isrclk:
+    jsr sub_07db_clkhi_maybe ;0773  20 db 07
+
     ldy #0x0a               ;0776  a0 0a
-
 lab_0778:
     dey                     ;0778  88
     bne lab_0778            ;0779  d0 fd
+
     lda #0x70               ;077b  a9 70
-    sta mem_e843            ;077d  8d 43 e8
-    dec mem_00b1            ;0780  c6 b1
-    bne lab_0754            ;0782  d0 d0
+    sta via_ddra            ;077d  8d 43 e8
+    dec mem_00b1_iec_count  ;0780  c6 b1
+    bne lab_0754_isr01      ;0782  d0 d0
     lda #0x00               ;0784  a9 00
     sta mem_00b7            ;0786  85 b7
     lda #0x04               ;0788  a9 04
     sta mem_e845            ;078a  8d 45 e8
     sta mem_e844            ;078d  8d 44 e8
     lda #0x00               ;0790  a9 00
-    sta mem_e84b            ;0792  8d 4b e8
-    lda mem_e84d            ;0795  ad 4d e8
+    sta via_acr             ;0792  8d 4b e8
+    lda via_ifr             ;0795  ad 4d e8
 
 lab_0798:
-    lda mem_e84d            ;0798  ad 4d e8
+    lda via_ifr             ;0798  ad 4d e8
     and #0x40               ;079b  29 40
-    bne lab_07a5            ;079d  d0 06
-    jsr sub_07ff            ;079f  20 ff 07
+    bne lab_07a5_frmerr     ;079d  d0 06
+    jsr sub_07ff_debpia     ;079f  20 ff 07
     bcs lab_0798            ;07a2  b0 f4
     rts                     ;07a4  60
 
-lab_07a5:
+lab_07a5_frmerr:
     txa                     ;07a5  8a
     pha                     ;07a6  48
     ldx #0x08               ;07a7  a2 08
 
 lab_07a9:
-    jsr sub_07db            ;07a9  20 db 07
-    jsr sub_0861            ;07ac  20 61 08
-    jsr sub_07e4            ;07af  20 e4 07
+    jsr sub_07db_clkhi_maybe ;07a9  20 db 07
+    jsr sub_0861_delay      ;07ac  20 61 08
+    jsr sub_07e4_clklo_maybe ;07af  20 e4 07
     lda #0x04               ;07b2  a9 04
     sta mem_e845            ;07b4  8d 45 e8
     sta mem_e844            ;07b7  8d 44 e8
     lda #0x00               ;07ba  a9 00
-    sta mem_e84b            ;07bc  8d 4b e8
-    lda mem_e84d            ;07bf  ad 4d e8
+    sta via_acr             ;07bc  8d 4b e8
+    lda via_ifr             ;07bf  ad 4d e8
 
 lab_07c2:
-    lda mem_e84d            ;07c2  ad 4d e8
+    lda via_ifr             ;07c2  ad 4d e8
     and #0x40               ;07c5  29 40
     bne lab_07d0            ;07c7  d0 07
-    jsr sub_07ff            ;07c9  20 ff 07
+    jsr sub_07ff_debpia     ;07c9  20 ff 07
     bcs lab_07c2            ;07cc  b0 f4
     bcc lab_07d3            ;07ce  90 03
 
@@ -631,43 +641,56 @@ lab_07d0:
 
 lab_07d3:
     ldy #0x01               ;07d3  a0 01
-    jsr sub_098b            ;07d5  20 8b 09
+    jsr sub_098b_print_msg  ;07d5  20 8b 09     Y=1 BAD DATA TRANSFER TO VIC/C64
     pla                     ;07d8  68
     tax                     ;07d9  aa
     rts                     ;07da  60
 
-sub_07db:
-    lda mem_e843            ;07db  ad 43 e8
-    and #0x8f               ;07de  29 8f
-    sta mem_e843            ;07e0  8d 43 e8
+
+;sipod connects directly to user port
+;possible connections:
+;
+;iec port            user port
+;
+;2 gnd black         : a gnd
+;3 atn yellow        : b=ca1, c=pa0
+;4 blu clk           : h=pa4, j=pa5, k=pa6       matches sub_07db_clkhi_maybe
+;5 red data          : e=pa2, f=pa3, l=pa7       matches sub_07ed_datahi
+
+
+sub_07db_clkhi_maybe:
+    lda via_ddra            ;07db  ad 43 e8
+    and #0b10001111         ;07de  29 8f
+    sta via_ddra            ;07e0  8d 43 e8
     rts                     ;07e3  60
 
-sub_07e4:
-    lda mem_e843            ;07e4  ad 43 e8
-    ora #0x70               ;07e7  09 70
-    sta mem_e843            ;07e9  8d 43 e8
+sub_07e4_clklo_maybe:
+    lda via_ddra            ;07e4  ad 43 e8
+    ora #0b01110000         ;07e7  09 70
+    sta via_ddra            ;07e9  8d 43 e8
     rts                     ;07ec  60
 
-sub_07ed:
-    lda mem_e843            ;07ed  ad 43 e8
-    and #0x73               ;07f0  29 73
-    sta mem_e843            ;07f2  8d 43 e8
+sub_07ed_datahi:
+    lda via_ddra            ;07ed  ad 43 e8
+    and #0b01110011         ;07f0  29 73
+    sta via_ddra            ;07f2  8d 43 e8
     rts                     ;07f5  60
 
-sub_07f6:
-    lda mem_e843            ;07f6  ad 43 e8
-    ora #0x8c               ;07f9  09 8c
-    sta mem_e843            ;07fb  8d 43 e8
+sub_07f6_datalo:
+    lda via_ddra            ;07f6  ad 43 e8
+    ora #0b10001100         ;07f9  09 8c
+    sta via_ddra            ;07fb  8d 43 e8
     rts                     ;07fe  60
 
-sub_07ff:
-    lda mem_e84f            ;07ff  ad 4f e8
-    cmp mem_e84f            ;0802  cd 4f e8
-    bne sub_07ff            ;0805  d0 f8
+sub_07ff_debpia:
+    lda mem_e84f_via_porta  ;07ff  ad 4f e8
+    cmp mem_e84f_via_porta  ;0802  cd 4f e8
+    bne sub_07ff_debpia     ;0805  d0 f8
     asl a                   ;0807  0a
     rts                     ;0808  60
 
-lab_0809:
+;XXX appears to never be used
+lab_0809_w1ms:
     txa                     ;0809  8a
     ldx #0xb8               ;080a  a2 b8
 
@@ -677,15 +700,17 @@ lab_080c:
     tax                     ;080f  aa
     rts                     ;0810  60
 
+;
 lab_0811:
     ldy #0x00               ;0811  a0 00
 
-lab_0813:
-    lda mem_0cab,y          ;0813  b9 ab 0c
+;Print re-enter sipod message
+lab_0813_loop:
+    lda mem_0cab_reenter_sipod_msg,y ;0813  b9 ab 0c
     beq lab_081e            ;0816  f0 06
     jsr sub_ffd2            ;0818  20 d2 ff
     iny                     ;081b  c8
-    bne lab_0813            ;081c  d0 f5
+    bne lab_0813_loop       ;081c  d0 f5
 
 lab_081e:
     lda #0x7f               ;081e  a9 7f
@@ -723,7 +748,7 @@ lab_0852:
     cli                     ;085d  58
     jmp lab_c38b            ;085e  4c 8b c3
 
-sub_0861:
+sub_0861_delay:
     ldy #0x04               ;0861  a0 04
 
 lab_0863:
@@ -735,9 +760,10 @@ sub_0867:
     sei                     ;0867  78
     bit mem_00b3            ;0868  24 b3
     bpl lab_0874            ;086a  10 08
-    lda mem_e840            ;086c  ad 40 e8
-    and #0xfb               ;086f  29 fb
-    sta mem_e840            ;0871  8d 40 e8
+
+    lda via_portb           ;086c  ad 40 e8
+    and #~0x04              ;086f  29 fb        IEEE-488 ATN off
+    sta via_portb           ;0871  8d 40 e8
 
 lab_0874:
     bit mem_0096            ;0874  24 96
@@ -748,21 +774,23 @@ lab_0874:
 lab_087d:
     lda #0x3c               ;087d  a9 3c
     sta mem_e823            ;087f  8d 23 e8
-    lda mem_e840            ;0882  ad 40 e8
+
+    lda via_portb           ;0882  ad 40 e8
     and #0x41               ;0885  29 41
     cmp #0x41               ;0887  c9 41
     bne lab_0890            ;0889  d0 05
+
     lda #0x80               ;088b  a9 80
     sta mem_0096            ;088d  85 96
     rts                     ;088f  60
 
 lab_0890:
-    lda mem_00a5            ;0890  a5 a5
+    lda mem_00a5_iec_bsour1 ;0890  a5 a5
     eor #0xff               ;0892  49 ff
     sta mem_e822            ;0894  8d 22 e8
 
 lab_0897:
-    bit mem_e840            ;0897  2c 40 e8
+    bit via_portb           ;0897  2c 40 e8
     bvc lab_0897            ;089a  50 fb
     lda #0x34               ;089c  a9 34
     sta mem_e823            ;089e  8d 23 e8
@@ -772,8 +800,8 @@ lab_08a1:
     sta mem_e845            ;08a3  8d 45 e8
 
 lab_08a6:
-    lda mem_e840            ;08a6  ad 40 e8
-    bit mem_e84d            ;08a9  2c 4d e8
+    lda via_portb           ;08a6  ad 40 e8
+    bit via_ifr             ;08a9  2c 4d e8
     bvs lab_08c1            ;08ac  70 13
     lsr a                   ;08ae  4a
     bcc lab_08a6            ;08af  90 f5
@@ -790,7 +818,7 @@ sub_08b1:
 lab_08c1:
     bit mem_03fc            ;08c1  2c fc 03
     bpl sub_08d3            ;08c4  10 0d
-    lda mem_e812            ;08c6  ad 12 e8
+    lda pia1_portb          ;08c6  ad 12 e8
     cmp #0xef               ;08c9  c9 ef
     bne lab_08a1            ;08cb  d0 d4
     jsr sub_08d3            ;08cd  20 d3 08
@@ -800,9 +828,9 @@ sub_08d3:
     lda #0x01               ;08d3  a9 01
     sta mem_0096            ;08d5  85 96
     jsr sub_08b1            ;08d7  20 b1 08
-    lda mem_e840            ;08da  ad 40 e8
+    lda via_portb           ;08da  ad 40 e8
     ora #0x06               ;08dd  09 06
-    sta mem_e840            ;08df  8d 40 e8
+    sta via_portb           ;08df  8d 40 e8
     rts                     ;08e2  60
 
 sub_08e3:
@@ -815,17 +843,17 @@ lab_08e8:
     rts                     ;08ed  60
 
 sub_08ee:
-    jsr sub_07f6            ;08ee  20 f6 07
+    jsr sub_07f6_datalo     ;08ee  20 f6 07
 
 sub_08f1:
-    jsr sub_07db            ;08f1  20 db 07
+    jsr sub_07db_clkhi_maybe ;08f1  20 db 07
 
 sub_08f4:
     lda #0x3c               ;08f4  a9 3c
     sta mem_e821            ;08f6  8d 21 e8
-    lda mem_e840            ;08f9  ad 40 e8
+    lda via_portb           ;08f9  ad 40 e8
     ora #0x06               ;08fc  09 06
-    sta mem_e840            ;08fe  8d 40 e8
+    sta via_portb           ;08fe  8d 40 e8
     lda #0x00               ;0901  a9 00
     sta mem_0096            ;0903  85 96
     sta mem_00b7            ;0905  85 b7
@@ -836,20 +864,20 @@ sub_0908:
     bne lab_0948            ;090a  d0 3c
     lda #0x34               ;090c  a9 34
     sta mem_e821            ;090e  8d 21 e8
-    lda mem_e840            ;0911  ad 40 e8
+    lda via_portb           ;0911  ad 40 e8
     ora #0x02               ;0914  09 02
-    sta mem_e840            ;0916  8d 40 e8
+    sta via_portb           ;0916  8d 40 e8
 
 lab_0919:
     lda #0xff               ;0919  a9 ff
     sta mem_e845            ;091b  8d 45 e8
 
 lab_091e:
-    bit mem_e84d            ;091e  2c 4d e8
+    bit via_ifr             ;091e  2c 4d e8
     bvc lab_0951            ;0921  50 2e
     lda mem_03fc            ;0923  ad fc 03
     bpl lab_093b            ;0926  10 13
-    lda mem_e812            ;0928  ad 12 e8
+    lda pia1_portb          ;0928  ad 12 e8
     cmp #0xef               ;092b  c9 ef
     bne lab_0919            ;092d  d0 ea
     lda #0x01               ;092f  a9 01
@@ -860,9 +888,9 @@ lab_091e:
     rts                     ;093a  60
 
 lab_093b:
-    lda mem_e840            ;093b  ad 40 e8
+    lda via_portb           ;093b  ad 40 e8
     and #0xfd               ;093e  29 fd
-    sta mem_e840            ;0940  8d 40 e8
+    sta via_portb           ;0940  8d 40 e8
     lda #0x34               ;0943  a9 34
     sta mem_e821            ;0945  8d 21 e8
 
@@ -874,11 +902,11 @@ lab_0948:
     rts                     ;0950  60
 
 lab_0951:
-    bit mem_e840            ;0951  2c 40 e8
+    bit via_portb           ;0951  2c 40 e8
     bmi lab_091e            ;0954  30 c8
-    lda mem_e840            ;0956  ad 40 e8
+    lda via_portb           ;0956  ad 40 e8
     and #0xfd               ;0959  29 fd
-    sta mem_e840            ;095b  8d 40 e8
+    sta via_portb           ;095b  8d 40 e8
     bit mem_e810            ;095e  2c 10 e8
     bvs lab_0969            ;0961  70 06
     lda #0x40               ;0963  a9 40
@@ -893,12 +921,12 @@ lab_0969:
     sta mem_e821            ;0971  8d 21 e8
 
 lab_0974:
-    bit mem_e840            ;0974  2c 40 e8
+    bit via_portb           ;0974  2c 40 e8
     bmi lab_0984            ;0977  30 0b
-    lda mem_e84f            ;0979  ad 4f e8
+    lda mem_e84f_via_porta  ;0979  ad 4f e8
     lsr a                   ;097c  4a
     bcs lab_0974            ;097d  b0 f5
-    jsr sub_07f6            ;097f  20 f6 07
+    jsr sub_07f6_datalo     ;097f  20 f6 07
     bne lab_0974            ;0982  d0 f0
 
 lab_0984:
@@ -907,7 +935,8 @@ lab_0984:
     pla                     ;0989  68
     rts                     ;098a  60
 
-sub_098b:
+;Y=message number
+sub_098b_print_msg:
     txa                     ;098b  8a
     pha                     ;098c  48
     ldx #0x00               ;098d  a2 00
@@ -918,13 +947,13 @@ lab_098f:
 
 lab_0992:
     inx                     ;0992  e8
-    lda mem_09b4,x          ;0993  bd b4 09
+    lda mem_09b4_msgs,x     ;0993  bd b4 09
     bne lab_0992            ;0996  d0 fa
     beq lab_098f            ;0998  f0 f5
 
 lab_099a:
     inx                     ;099a  e8
-    lda mem_09b4,x          ;099b  bd b4 09
+    lda mem_09b4_msgs,x     ;099b  bd b4 09
     beq lab_09a9            ;099e  f0 09
     eor mem_0dab            ;09a0  4d ab 0d
     sta mem_8000,y          ;09a3  99 00 80
@@ -939,19 +968,24 @@ lab_09a9:
     sta mem_0dab            ;09b0  8d ab 0d
     rts                     ;09b3  60
 
-mem_09b4:
+mem_09b4_msgs:
+;Y=1
     .ascii "***  BAD DATA TRANSFER TO VIC/C64  ***"
     .byte 0
 
+;Y=2
     .ascii "*** BAD DATA RECEIVED FROM VIC/C64 ***"
     .byte 0
 
+;Y=3
     .ascii "*** TOO MANY FILES OPEN!  MAX = 10 ***"
     .byte 0
 
+;Y=4
     .ascii "*** VIC/C64 HOLDING DATA LINE LOW! ***"
     .byte 0
 
+;Y=5
     .ascii "** FILE NOT FOUND IN INTERNAL TABLE **"
     .byte 0
 
@@ -962,6 +996,8 @@ mem_09b4:
     .byte 0x00              ;0a7b  00          DATA 0x00
     .byte 0x00              ;0a7c  00          DATA 0x00
     .byte 0x00              ;0a7d  00          DATA 0x00
+
+mem_0a7e_splash:
     .byte 0x13              ;0a7e  13          DATA 0x13
     .byte 0x13              ;0a7f  13          DATA 0x13
     .byte 0x93              ;0a80  93          DATA 0x93
@@ -1520,7 +1556,7 @@ mem_09b4:
     .byte 0x34              ;0ca9  34          DATA 0x34 '4'
     .byte 0x00              ;0caa  00          DATA 0x00
 
-mem_0cab:
+mem_0cab_reenter_sipod_msg:
     .byte 0x13, 0x13, 0x93, 0x11, 0x11
     .ascii "RE-ENTER SIPOD WITH:-"
     .byte 0x0d, 0x0d, 0x0d
@@ -1654,10 +1690,10 @@ lab_0d6c:
 mem_0d71:
     .byte 0x20              ;0d71  20          DATA 0x20 ' '
 
-mem_0d72:
+mem_0d72_fa:
     .byte 0x12              ;0d72  12          DATA 0x12
 
-mem_0d73:
+mem_0d73_sa:
     .byte 0xac              ;0d73  ac          DATA 0xac
 
 mem_0d74:
@@ -1733,6 +1769,8 @@ mem_0daa:
 
 mem_0dab:
     .byte 0x20              ;0dab  20          DATA 0x20 ' '
+
+mem_0dac:
     .byte 0xa5              ;0dac  a5          DATA 0xa5
     .byte 0x0d              ;0dad  0d          DATA 0x0d
     .byte 0x20              ;0dae  20          DATA 0x20 ' '
