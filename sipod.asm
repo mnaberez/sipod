@@ -940,201 +940,21 @@ lab_09a9:
     rts                     ;09b3  60
 
 mem_09b4:
-    .byte 0x2a              ;09b4  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09b5  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09b6  2a          DATA 0x2a '*'
-    .byte 0x20              ;09b7  20          DATA 0x20 ' '
-    .byte 0x20              ;09b8  20          DATA 0x20 ' '
-    .byte 0x42              ;09b9  42          DATA 0x42 'B'
-    .byte 0x41              ;09ba  41          DATA 0x41 'A'
-    .byte 0x44              ;09bb  44          DATA 0x44 'D'
-    .byte 0x20              ;09bc  20          DATA 0x20 ' '
-    .byte 0x44              ;09bd  44          DATA 0x44 'D'
-    .byte 0x41              ;09be  41          DATA 0x41 'A'
-    .byte 0x54              ;09bf  54          DATA 0x54 'T'
-    .byte 0x41              ;09c0  41          DATA 0x41 'A'
-    .byte 0x20              ;09c1  20          DATA 0x20 ' '
-    .byte 0x54              ;09c2  54          DATA 0x54 'T'
-    .byte 0x52              ;09c3  52          DATA 0x52 'R'
-    .byte 0x41              ;09c4  41          DATA 0x41 'A'
-    .byte 0x4e              ;09c5  4e          DATA 0x4e 'N'
-    .byte 0x53              ;09c6  53          DATA 0x53 'S'
-    .byte 0x46              ;09c7  46          DATA 0x46 'F'
-    .byte 0x45              ;09c8  45          DATA 0x45 'E'
-    .byte 0x52              ;09c9  52          DATA 0x52 'R'
-    .byte 0x20              ;09ca  20          DATA 0x20 ' '
-    .byte 0x54              ;09cb  54          DATA 0x54 'T'
-    .byte 0x4f              ;09cc  4f          DATA 0x4f 'O'
-    .byte 0x20              ;09cd  20          DATA 0x20 ' '
-    .byte 0x56              ;09ce  56          DATA 0x56 'V'
-    .byte 0x49              ;09cf  49          DATA 0x49 'I'
-    .byte 0x43              ;09d0  43          DATA 0x43 'C'
-    .byte 0x2f              ;09d1  2f          DATA 0x2f '/'
-    .byte 0x43              ;09d2  43          DATA 0x43 'C'
-    .byte 0x36              ;09d3  36          DATA 0x36 '6'
-    .byte 0x34              ;09d4  34          DATA 0x34 '4'
-    .byte 0x20              ;09d5  20          DATA 0x20 ' '
-    .byte 0x20              ;09d6  20          DATA 0x20 ' '
-    .byte 0x2a              ;09d7  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09d8  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09d9  2a          DATA 0x2a '*'
-    .byte 0x00              ;09da  00          DATA 0x00
-    .byte 0x2a              ;09db  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09dc  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09dd  2a          DATA 0x2a '*'
-    .byte 0x20              ;09de  20          DATA 0x20 ' '
-    .byte 0x42              ;09df  42          DATA 0x42 'B'
-    .byte 0x41              ;09e0  41          DATA 0x41 'A'
-    .byte 0x44              ;09e1  44          DATA 0x44 'D'
-    .byte 0x20              ;09e2  20          DATA 0x20 ' '
-    .byte 0x44              ;09e3  44          DATA 0x44 'D'
-    .byte 0x41              ;09e4  41          DATA 0x41 'A'
-    .byte 0x54              ;09e5  54          DATA 0x54 'T'
-    .byte 0x41              ;09e6  41          DATA 0x41 'A'
-    .byte 0x20              ;09e7  20          DATA 0x20 ' '
-    .byte 0x52              ;09e8  52          DATA 0x52 'R'
-    .byte 0x45              ;09e9  45          DATA 0x45 'E'
-    .byte 0x43              ;09ea  43          DATA 0x43 'C'
-    .byte 0x45              ;09eb  45          DATA 0x45 'E'
-    .byte 0x49              ;09ec  49          DATA 0x49 'I'
-    .byte 0x56              ;09ed  56          DATA 0x56 'V'
-    .byte 0x45              ;09ee  45          DATA 0x45 'E'
-    .byte 0x44              ;09ef  44          DATA 0x44 'D'
-    .byte 0x20              ;09f0  20          DATA 0x20 ' '
-    .byte 0x46              ;09f1  46          DATA 0x46 'F'
-    .byte 0x52              ;09f2  52          DATA 0x52 'R'
-    .byte 0x4f              ;09f3  4f          DATA 0x4f 'O'
-    .byte 0x4d              ;09f4  4d          DATA 0x4d 'M'
-    .byte 0x20              ;09f5  20          DATA 0x20 ' '
-    .byte 0x56              ;09f6  56          DATA 0x56 'V'
-    .byte 0x49              ;09f7  49          DATA 0x49 'I'
-    .byte 0x43              ;09f8  43          DATA 0x43 'C'
-    .byte 0x2f              ;09f9  2f          DATA 0x2f '/'
-    .byte 0x43              ;09fa  43          DATA 0x43 'C'
-    .byte 0x36              ;09fb  36          DATA 0x36 '6'
-    .byte 0x34              ;09fc  34          DATA 0x34 '4'
-    .byte 0x20              ;09fd  20          DATA 0x20 ' '
-    .byte 0x2a              ;09fe  2a          DATA 0x2a '*'
-    .byte 0x2a              ;09ff  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a00  2a          DATA 0x2a '*'
-    .byte 0x00              ;0a01  00          DATA 0x00
-    .byte 0x2a              ;0a02  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a03  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a04  2a          DATA 0x2a '*'
-    .byte 0x20              ;0a05  20          DATA 0x20 ' '
-    .byte 0x54              ;0a06  54          DATA 0x54 'T'
-    .byte 0x4f              ;0a07  4f          DATA 0x4f 'O'
-    .byte 0x4f              ;0a08  4f          DATA 0x4f 'O'
-    .byte 0x20              ;0a09  20          DATA 0x20 ' '
-    .byte 0x4d              ;0a0a  4d          DATA 0x4d 'M'
-    .byte 0x41              ;0a0b  41          DATA 0x41 'A'
-    .byte 0x4e              ;0a0c  4e          DATA 0x4e 'N'
-    .byte 0x59              ;0a0d  59          DATA 0x59 'Y'
-    .byte 0x20              ;0a0e  20          DATA 0x20 ' '
-    .byte 0x46              ;0a0f  46          DATA 0x46 'F'
-    .byte 0x49              ;0a10  49          DATA 0x49 'I'
-    .byte 0x4c              ;0a11  4c          DATA 0x4c 'L'
-    .byte 0x45              ;0a12  45          DATA 0x45 'E'
-    .byte 0x53              ;0a13  53          DATA 0x53 'S'
-    .byte 0x20              ;0a14  20          DATA 0x20 ' '
-    .byte 0x4f              ;0a15  4f          DATA 0x4f 'O'
-    .byte 0x50              ;0a16  50          DATA 0x50 'P'
-    .byte 0x45              ;0a17  45          DATA 0x45 'E'
-    .byte 0x4e              ;0a18  4e          DATA 0x4e 'N'
-    .byte 0x21              ;0a19  21          DATA 0x21 '!'
-    .byte 0x20              ;0a1a  20          DATA 0x20 ' '
-    .byte 0x20              ;0a1b  20          DATA 0x20 ' '
-    .byte 0x4d              ;0a1c  4d          DATA 0x4d 'M'
-    .byte 0x41              ;0a1d  41          DATA 0x41 'A'
-    .byte 0x58              ;0a1e  58          DATA 0x58 'X'
-    .byte 0x20              ;0a1f  20          DATA 0x20 ' '
-    .byte 0x3d              ;0a20  3d          DATA 0x3d '='
-    .byte 0x20              ;0a21  20          DATA 0x20 ' '
-    .byte 0x31              ;0a22  31          DATA 0x31 '1'
-    .byte 0x30              ;0a23  30          DATA 0x30 '0'
-    .byte 0x20              ;0a24  20          DATA 0x20 ' '
-    .byte 0x2a              ;0a25  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a26  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a27  2a          DATA 0x2a '*'
-    .byte 0x00              ;0a28  00          DATA 0x00
-    .byte 0x2a              ;0a29  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a2a  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a2b  2a          DATA 0x2a '*'
-    .byte 0x20              ;0a2c  20          DATA 0x20 ' '
-    .byte 0x56              ;0a2d  56          DATA 0x56 'V'
-    .byte 0x49              ;0a2e  49          DATA 0x49 'I'
-    .byte 0x43              ;0a2f  43          DATA 0x43 'C'
-    .byte 0x2f              ;0a30  2f          DATA 0x2f '/'
-    .byte 0x43              ;0a31  43          DATA 0x43 'C'
-    .byte 0x36              ;0a32  36          DATA 0x36 '6'
-    .byte 0x34              ;0a33  34          DATA 0x34 '4'
-    .byte 0x20              ;0a34  20          DATA 0x20 ' '
-    .byte 0x48              ;0a35  48          DATA 0x48 'H'
-    .byte 0x4f              ;0a36  4f          DATA 0x4f 'O'
-    .byte 0x4c              ;0a37  4c          DATA 0x4c 'L'
-    .byte 0x44              ;0a38  44          DATA 0x44 'D'
-    .byte 0x49              ;0a39  49          DATA 0x49 'I'
-    .byte 0x4e              ;0a3a  4e          DATA 0x4e 'N'
-    .byte 0x47              ;0a3b  47          DATA 0x47 'G'
-    .byte 0x20              ;0a3c  20          DATA 0x20 ' '
-    .byte 0x44              ;0a3d  44          DATA 0x44 'D'
-    .byte 0x41              ;0a3e  41          DATA 0x41 'A'
-    .byte 0x54              ;0a3f  54          DATA 0x54 'T'
-    .byte 0x41              ;0a40  41          DATA 0x41 'A'
-    .byte 0x20              ;0a41  20          DATA 0x20 ' '
-    .byte 0x4c              ;0a42  4c          DATA 0x4c 'L'
-    .byte 0x49              ;0a43  49          DATA 0x49 'I'
-    .byte 0x4e              ;0a44  4e          DATA 0x4e 'N'
-    .byte 0x45              ;0a45  45          DATA 0x45 'E'
-    .byte 0x20              ;0a46  20          DATA 0x20 ' '
-    .byte 0x4c              ;0a47  4c          DATA 0x4c 'L'
-    .byte 0x4f              ;0a48  4f          DATA 0x4f 'O'
-    .byte 0x57              ;0a49  57          DATA 0x57 'W'
-    .byte 0x21              ;0a4a  21          DATA 0x21 '!'
-    .byte 0x20              ;0a4b  20          DATA 0x20 ' '
-    .byte 0x2a              ;0a4c  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a4d  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a4e  2a          DATA 0x2a '*'
-    .byte 0x00              ;0a4f  00          DATA 0x00
-    .byte 0x2a              ;0a50  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a51  2a          DATA 0x2a '*'
-    .byte 0x20              ;0a52  20          DATA 0x20 ' '
-    .byte 0x46              ;0a53  46          DATA 0x46 'F'
-    .byte 0x49              ;0a54  49          DATA 0x49 'I'
-    .byte 0x4c              ;0a55  4c          DATA 0x4c 'L'
-    .byte 0x45              ;0a56  45          DATA 0x45 'E'
-    .byte 0x20              ;0a57  20          DATA 0x20 ' '
-    .byte 0x4e              ;0a58  4e          DATA 0x4e 'N'
-    .byte 0x4f              ;0a59  4f          DATA 0x4f 'O'
-    .byte 0x54              ;0a5a  54          DATA 0x54 'T'
-    .byte 0x20              ;0a5b  20          DATA 0x20 ' '
-    .byte 0x46              ;0a5c  46          DATA 0x46 'F'
-    .byte 0x4f              ;0a5d  4f          DATA 0x4f 'O'
-    .byte 0x55              ;0a5e  55          DATA 0x55 'U'
-    .byte 0x4e              ;0a5f  4e          DATA 0x4e 'N'
-    .byte 0x44              ;0a60  44          DATA 0x44 'D'
-    .byte 0x20              ;0a61  20          DATA 0x20 ' '
-    .byte 0x49              ;0a62  49          DATA 0x49 'I'
-    .byte 0x4e              ;0a63  4e          DATA 0x4e 'N'
-    .byte 0x20              ;0a64  20          DATA 0x20 ' '
-    .byte 0x49              ;0a65  49          DATA 0x49 'I'
-    .byte 0x4e              ;0a66  4e          DATA 0x4e 'N'
-    .byte 0x54              ;0a67  54          DATA 0x54 'T'
-    .byte 0x45              ;0a68  45          DATA 0x45 'E'
-    .byte 0x52              ;0a69  52          DATA 0x52 'R'
-    .byte 0x4e              ;0a6a  4e          DATA 0x4e 'N'
-    .byte 0x41              ;0a6b  41          DATA 0x41 'A'
-    .byte 0x4c              ;0a6c  4c          DATA 0x4c 'L'
-    .byte 0x20              ;0a6d  20          DATA 0x20 ' '
-    .byte 0x54              ;0a6e  54          DATA 0x54 'T'
-    .byte 0x41              ;0a6f  41          DATA 0x41 'A'
-    .byte 0x42              ;0a70  42          DATA 0x42 'B'
-    .byte 0x4c              ;0a71  4c          DATA 0x4c 'L'
-    .byte 0x45              ;0a72  45          DATA 0x45 'E'
-    .byte 0x20              ;0a73  20          DATA 0x20 ' '
-    .byte 0x2a              ;0a74  2a          DATA 0x2a '*'
-    .byte 0x2a              ;0a75  2a          DATA 0x2a '*'
-    .byte 0x00              ;0a76  00          DATA 0x00
+    .ascii "***  BAD DATA TRANSFER TO VIC/C64  ***"
+    .byte 0
+
+    .ascii "*** BAD DATA RECEIVED FROM VIC/C64 ***"
+    .byte 0
+
+    .ascii "*** TOO MANY FILES OPEN!  MAX = 10 ***"
+    .byte 0
+
+    .ascii "*** VIC/C64 HOLDING DATA LINE LOW! ***"
+    .byte 0
+
+    .ascii "** FILE NOT FOUND IN INTERNAL TABLE **"
+    .byte 0
+
     .byte 0x00              ;0a77  00          DATA 0x00
     .byte 0x00              ;0a78  00          DATA 0x00
     .byte 0x00              ;0a79  00          DATA 0x00
@@ -1701,39 +1521,11 @@ mem_09b4:
     .byte 0x00              ;0caa  00          DATA 0x00
 
 mem_0cab:
-    .byte 0x13              ;0cab  13          DATA 0x13
-    .byte 0x13              ;0cac  13          DATA 0x13
-    .byte 0x93              ;0cad  93          DATA 0x93
-    .byte 0x11              ;0cae  11          DATA 0x11
-    .byte 0x11              ;0caf  11          DATA 0x11
-    .byte 0x52              ;0cb0  52          DATA 0x52 'R'
-    .byte 0x45              ;0cb1  45          DATA 0x45 'E'
-    .byte 0x2d              ;0cb2  2d          DATA 0x2d '-'
-    .byte 0x45              ;0cb3  45          DATA 0x45 'E'
-    .byte 0x4e              ;0cb4  4e          DATA 0x4e 'N'
-    .byte 0x54              ;0cb5  54          DATA 0x54 'T'
-    .byte 0x45              ;0cb6  45          DATA 0x45 'E'
-    .byte 0x52              ;0cb7  52          DATA 0x52 'R'
-    .byte 0x20              ;0cb8  20          DATA 0x20 ' '
-    .byte 0x53              ;0cb9  53          DATA 0x53 'S'
-    .byte 0x49              ;0cba  49          DATA 0x49 'I'
-    .byte 0x50              ;0cbb  50          DATA 0x50 'P'
-    .byte 0x4f              ;0cbc  4f          DATA 0x4f 'O'
-    .byte 0x44              ;0cbd  44          DATA 0x44 'D'
-    .byte 0x20              ;0cbe  20          DATA 0x20 ' '
-    .byte 0x57              ;0cbf  57          DATA 0x57 'W'
-    .byte 0x49              ;0cc0  49          DATA 0x49 'I'
-    .byte 0x54              ;0cc1  54          DATA 0x54 'T'
-    .byte 0x48              ;0cc2  48          DATA 0x48 'H'
-    .byte 0x3a              ;0cc3  3a          DATA 0x3a ':'
-    .byte 0x2d              ;0cc4  2d          DATA 0x2d '-'
-    .byte 0x0d              ;0cc5  0d          DATA 0x0d
-    .byte 0x0d              ;0cc6  0d          DATA 0x0d
-    .byte 0x0d              ;0cc7  0d          DATA 0x0d
-    .byte 0x20              ;0cc8  20          DATA 0x20 ' '
-    .byte 0x52              ;0cc9  52          DATA 0x52 'R'
-    .byte 0x55              ;0cca  55          DATA 0x55 'U'
-    .byte 0x4e              ;0ccb  4e          DATA 0x4e 'N'
+    .byte 0x13, 0x13, 0x93, 0x11, 0x11
+    .ascii "RE-ENTER SIPOD WITH:-"
+    .byte 0x0d, 0x0d, 0x0d
+    .ascii " RUN"
+
     .byte 0x91              ;0ccc  91          DATA 0x91
     .byte 0x91              ;0ccd  91          DATA 0x91
     .byte 0x91              ;0cce  91          DATA 0x91
@@ -1743,22 +1535,18 @@ mem_0cab:
     .byte 0x00              ;0cd2  00          DATA 0x00
 
 mem_0cd3:
-    .byte 0x4d              ;0cd3  4d          DATA 0x4d 'M'
-    .byte 0x2d              ;0cd4  2d          DATA 0x2d '-'
-    .byte 0x52              ;0cd5  52          DATA 0x52 'R'
-    .byte 0x00              ;0cd6  00          DATA 0x00
-    .byte 0x42              ;0cd7  42          DATA 0x42 'B'
-    .byte 0x2d              ;0cd8  2d          DATA 0x2d '-'
-    .byte 0x50              ;0cd9  50          DATA 0x50 'P'
-    .byte 0x00              ;0cda  00          DATA 0x00
-    .byte 0x42              ;0cdb  42          DATA 0x42 'B'
-    .byte 0x2d              ;0cdc  2d          DATA 0x2d '-'
-    .byte 0x52              ;0cdd  52          DATA 0x52 'R'
-    .byte 0x00              ;0cde  00          DATA 0x00
-    .byte 0x55              ;0cdf  55          DATA 0x55 'U'
-    .byte 0x31              ;0ce0  31          DATA 0x31 '1'
-    .byte 0x3a              ;0ce1  3a          DATA 0x3a ':'
-    .byte 0x00              ;0ce2  00          DATA 0x00
+    .ascii "M-R"
+    .byte 0
+
+    .ascii "B-P"
+    .byte 0
+
+    .ascii "B-R"
+    .byte 0
+
+    .ascii "U1:"
+    .byte 0
+
     .byte 0xff              ;0ce3  ff          DATA 0xff
 
 sub_0ce4:
