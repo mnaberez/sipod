@@ -2,8 +2,8 @@
     .org 0x03ff
 
     strbuf = 0x01
-    cinv = 0x90            ;CINV interrupt vector for BASIC 2-4
-    satus    = 0x96
+    cinv = 0x90             ;CINV interrupt vector for BASIC 2-4
+    satus = 0x96
     mem_00a5_iec_bsour1 = 0xa5
     mem_00b1_iec_count = 0xb1
     mem_00b3 = 0xb3
@@ -16,9 +16,9 @@
     b1cinv = 0x219          ;CINV interrupt vector for BASIC 1
     mem_03fc = 0x3fc
     screen = 0x8000
-    lab_b3ff = 0xb3ff
-    lab_c389 = 0xc389
-    lab_c38b = 0xc38b
+    b4ready = 0xb3ff        ;BASIC 4 Print READY. and await next BASIC command
+    b2ready = 0xc389        ;BASIC 2 Print READY. and await next BASIC command
+    b1ready = 0xc38b        ;BASIC 1 Print READY. and await next BASIC command
     pia1_porta = 0xe810
     pia1_cra = 0xe811
     pia1_portb = 0xe812     ;PIA 1 Port B
@@ -826,20 +826,23 @@ lab_0830:
     stx cinv                ;0843  86 90
     sty cinv+1              ;0845  84 91
     cli                     ;0847  58
-    cmp #0x1b               ;0848  c9 1b
-    beq lab_084f            ;084a  f0 03
-    jmp lab_b3ff            ;084c  4c ff b3
 
-lab_084f:
-    jmp lab_c389            ;084f  4c 89 c3
+    cmp #0x1b               ;0848  c9 1b
+    beq lab_084f_basic_2    ;084a  f0 03
+
+    jmp b4ready             ;084c  4c ff b3   BASIC 4 Print READY. and await next BASIC command
+
+lab_084f_basic_2:
+    jmp b2ready             ;084f  4c 89 c3   BASIC 2 Print READY. and await next BASIC command
 
 lab_0852_basic_1:
-    stx b1cinv            ;0852  8e 19 02
+    stx b1cinv              ;0852  8e 19 02
     sty b1cinv+1            ;0855  8c 1a 02
     lda satus               ;0858  a5 96
     sta mem_020c            ;085a  8d 0c 02
     cli                     ;085d  58
-    jmp lab_c38b            ;085e  4c 8b c3
+    jmp b1ready             ;085e  4c 8b c3   BASIC 1 Print READY. and await next BASIC command
+
 
 sub_0861_delay:
     ldy #0x04               ;0861  a0 04
@@ -848,6 +851,7 @@ lab_0863:
     dey                     ;0863  88
     bne lab_0863            ;0864  d0 fd
     rts                     ;0866  60
+
 
 ;Send byte to IEEE-488 maybe
 sub_0867_ieee_out:
@@ -893,7 +897,7 @@ lab_0897:
 
 lab_08a1:
     lda #0xff               ;08a1  a9 ff
-    sta via_timer_hi            ;08a3  8d 45 e8
+    sta via_timer_hi        ;08a3  8d 45 e8
 
 lab_08a6:
     lda via_portb           ;08a6  ad 40 e8
