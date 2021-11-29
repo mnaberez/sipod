@@ -1,10 +1,8 @@
     .area CODE1 (ABS)
     .org 0x03ff
 
-    mem_0001 = 0x01
-    mem_0002 = 0x02
-    mem_0090 = 0x90
-    mem_0091 = 0x91
+    strbuf = 0x01
+    cinv = 0x90            ;CINV interrupt vector for BASIC 2-4
     satus    = 0x96
     mem_00a5_iec_bsour1 = 0xa5
     mem_00b1_iec_count = 0xb1
@@ -15,8 +13,7 @@
     mem_0100 = 0x100
     mem_0102 = 0x102
     mem_020c = 0x20c
-    mem_0219 = 0x219
-    mem_021a = 0x21a
+    b1cinv = 0x219          ;CINV interrupt vector for BASIC 1
     mem_03fc = 0x3fc
     screen = 0x8000
     lab_b3ff = 0xb3ff
@@ -78,27 +75,27 @@ lab_0420:
 
     ldx #<mem_0a7e_splash   ;043a  a2 7e
     ldy #>mem_0a7e_splash   ;043c  a0 0a
-    stx mem_0001            ;043e  86 01
-    sty mem_0002            ;0440  84 02
+    stx strbuf            ;043e  86 01
+    sty strbuf+1            ;0440  84 02
 
     lda #0x3c               ;0442  a9 3c
     sta pia1_e813_crb       ;0444  8d 13 e8
 
     ldy #0x00               ;0447  a0 00
 lab_0449_splash_loop:
-    lda [mem_0001],y        ;0449  b1 01
+    lda [strbuf],y        ;0449  b1 01
     beq lab_0457_splash_done;044b  f0 0a
     jsr sub_ffd2            ;044d  20 d2 ff
     iny                     ;0450  c8
     bne lab_0449_splash_loop;0451  d0 f6
-    inc mem_0002            ;0453  e6 02
+    inc strbuf+1            ;0453  e6 02
     bne lab_0449_splash_loop;0455  d0 f2
 
 lab_0457_splash_done:
-    ldx #<mem_0dac          ;0457  a2 ac
-    ldy #>mem_0dac          ;0459  a0 0d
-    stx mem_0001            ;045b  86 01
-    sty mem_0002            ;045d  84 02
+    ldx #<mem_0dac_clydesdale;0457  a2 ac
+    ldy #>mem_0dac_clydesdale;0459  a0 0d
+    stx strbuf            ;045b  86 01
+    sty strbuf+1            ;045d  84 02
 
     lda #0x00               ;045f  a9 00        0 = PORTA all inputs
     sta via_ddra            ;0461  8d 43 e8     VIA DDR A (User Port)
@@ -107,38 +104,46 @@ lab_0457_splash_done:
     sta mem_0dab            ;0469  8d ab 0d
 
     ldx #0x09               ;046c  a2 09
-lab_046e:
+lab_046e_loop:
     sta mem_0d74_table_count,x  ;046e  9d 74 0d
     sta mem_0d7e_table_satus,x  ;0471  9d 7e 0d
     sta mem_0d88_table_fa,x     ;0474  9d 88 0d
     sta mem_0d92_table_sa,x     ;0477  9d 92 0d
     sta mem_0d9c_table_bsour1,x ;047a  9d 9c 0d
     dex                     ;047d  ca
-    bpl lab_046e            ;047e  10 ee
+    bpl lab_046e_loop       ;047e  10 ee
 
     lda mem_e84c            ;0480  ad 4c e8
     and #0xfe               ;0483  29 fe
     sta mem_e84c            ;0485  8d 4c e8
-    ldx #<lab_04d6          ;0488  a2 d6
-    ldy #>lab_04d6          ;048a  a0 04
+
+    ldx #<lab_04d6_irq_handler  ;0488  a2 d6
+    ldy #>lab_04d6_irq_handler  ;048a  a0 04
+
     lda mem_fffe            ;048c  ad fe ff
     cmp #0x6b               ;048f  c9 6b
-    beq lab_04a3            ;0491  f0 10
-    lda mem_0090            ;0493  a5 90
-    sta mem_0da6            ;0495  8d a6 0d
-    lda mem_0091            ;0498  a5 91
-    sta mem_0da7            ;049a  8d a7 0d
-    stx mem_0090            ;049d  86 90
-    sty mem_0091            ;049f  84 91
-    bne lab_04b5            ;04a1  d0 12
+    beq lab_04a3_basic_1    ;0491  f0 10      Branch if BASIC 1
 
-lab_04a3:
-    lda mem_0219            ;04a3  ad 19 02
-    sta mem_0da6            ;04a6  8d a6 0d
-    lda mem_021a            ;04a9  ad 1a 02
-    sta mem_0da7            ;04ac  8d a7 0d
-    stx mem_0219            ;04af  8e 19 02
-    sty mem_021a            ;04b2  8c 1a 02
+    lda cinv                ;0493  a5 90
+    sta mem_0da6_save_cinv  ;0495  8d a6 0d
+
+    lda cinv+1              ;0498  a5 91
+    sta mem_0da6_save_cinv+1;049a  8d a7 0d
+
+    stx cinv                ;049d  86 90
+    sty cinv+1              ;049f  84 91
+
+    bne lab_04b5            ;04a1  d0 12      Branch always
+
+lab_04a3_basic_1:
+    lda b1cinv              ;04a3  ad 19 02
+    sta mem_0da6_save_cinv  ;04a6  8d a6 0d
+
+    lda b1cinv+1            ;04a9  ad 1a 02
+    sta mem_0da6_save_cinv+1;04ac  8d a7 0d
+
+    stx b1cinv              ;04af  8e 19 02
+    sty b1cinv+1            ;04b2  8c 1a 02
 
 lab_04b5:
     sei                     ;04b5  78
@@ -162,14 +167,21 @@ lab_04cc_loop:
     ;lab_0811 is right before sipod message print
     jmp lab_0811            ;04d3  4c 11 08
 
-lab_04d6:
-    lda via_porta  ;04d6  ad 4f e8  VIA Port A (User Port)
-    ror a                   ;04d9  6a
-    bcs lab_0527            ;04da  b0 4b
+;Start of Interrupt Code ==========================================================================
+
+;IRQ handler in CINV
+lab_04d6_irq_handler:
+    lda via_porta           ;04d6  ad 4f e8   VIA Port A (User Port)
+    ror a                   ;04d9  6a         Rotate ATN into carry
+    bcs lab_0527_atn_hi     ;04da  b0 4b
+
+    ;ATN is ?asserted?
+
     bit mem_00ff            ;04dc  24 ff
     bpl lab_04e6            ;04de  10 06
+
     jsr sub_07f6_datalo     ;04e0  20 f6 07
-    jsr sub_0ce4            ;04e3  20 e4 0c
+    jsr sub_0ce4            ;04e3  20 e4 0c  Command channel command in [strbuf] parsing/rewriting?
 
 lab_04e6:
     lda mem_00b7            ;04e6  a5 b7
@@ -177,7 +189,7 @@ lab_04e6:
 
     lda satus               ;04ea  a5 96
     and #0b10111111         ;04ec  29 bf
-    bne lab_0502            ;04ee  d0 12      Branch if EOF flag ist set
+    bne lab_0502            ;04ee  d0 12      Branch if EOF flag is set
 
     tsx                     ;04f0  ba
     lda mem_0102,x          ;04f1  bd 02 01
@@ -198,10 +210,10 @@ lab_0502:
     inx                     ;0505  e8
     inx                     ;0506  e8
     ldy #0xf8               ;0507  a0 f8
-    lda #0x05               ;0509  a9 05
+    lda #>lab_0530          ;0509  a9 05
     sta mem_0100,y          ;050b  99 00 01
     dey                     ;050e  88
-    lda #0x30               ;050f  a9 30
+    lda #<lab_0530          ;050f  a9 30
     sta mem_0100,y          ;0511  99 00 01
     dey                     ;0514  88
 
@@ -216,7 +228,7 @@ lab_0515:
     txs                     ;0523  9a
     jsr sub_08ee            ;0524  20 ee 08
 
-lab_0527:
+lab_0527_atn_hi:
     pla                     ;0527  68
     tay                     ;0528  a8
     pla                     ;0529  68
@@ -225,15 +237,17 @@ lab_0527:
     pla                     ;052e  68
     rti                     ;052f  40
 
+;End of Interrupt Code ============================================================================
+
 lab_0530:
-    jsr sub_06a4_acptr      ;0530  20 a4 06
+    jsr sub_06a4_acptr      ;0530  20 a4 06   A = Read a byte from IEC
     sei                     ;0533  78
     sta mem_0d72_fa         ;0534  8d 72 0d
-    jsr sub_0867            ;0537  20 67 08
+    jsr sub_0867_ieee_out   ;0537  20 67 08   Send byte to IEEE-488 maybe
     lda mem_0d72_fa         ;053a  ad 72 0d
-    cmp #0x3f               ;053d  c9 3f      ;0x3f = UNLISTEN
+    cmp #0x3f               ;053d  c9 3f      0x3f = UNLISTEN
     beq lab_0545_unlisten   ;053f  f0 04
-    cmp #0x5f               ;0541  c9 5f      ;0x5f = UNTALK
+    cmp #0x5f               ;0541  c9 5f      0x5f = UNTALK
     bne lab_054b_untalk     ;0543  d0 06
 
 lab_0545_unlisten:
@@ -262,10 +276,10 @@ lab_055d:
 
 lab_0565:
     cli                     ;0565  58
-    jsr sub_06a4_acptr      ;0566  20 a4 06
+    jsr sub_06a4_acptr      ;0566  20 a4 06   A = Read a byte from IEC
     sei                     ;0569  78
     sta mem_0d73_sa         ;056a  8d 73 0d
-    jsr sub_0867            ;056d  20 67 08
+    jsr sub_0867_ieee_out   ;056d  20 67 08   Send byte to IEEE-488 maybe
 
 lab_0570:
     lda mem_0d72_fa         ;0570  ad 72 0d
@@ -280,7 +294,7 @@ lab_0570:
     lda mem_0d73_sa         ;0581  ad 73 0d
     and #0xf0               ;0584  29 f0
     cmp #0xe0               ;0586  c9 e0      CLOSE command (hi nib; low nib = secondary addr)
-    bne lab_05c4            ;0588  d0 3a
+    bne lab_05c4_not_close  ;0588  d0 3a
 
     ;command = CLOSE command (hi nib; low nib = secondary addr)
 
@@ -288,13 +302,15 @@ lab_0570:
 
 lab_058c_try_next:
     dex                     ;058c  ca
-    bpl lab_0597            ;058d  10 08
+    bpl lab_0597_test_slot  ;058d  10 08
+
+    ;End of table reached
 
     ldy #0x05               ;058f  a0 05      Y=5 FILE NOT FOUND IN INTERNAL TABLE
     jsr sub_098b_print_msg  ;0591  20 8b 09
     jmp lab_04be_main_loop  ;0594  4c be 04
 
-lab_0597:
+lab_0597_test_slot:
     lda mem_0d72_fa         ;0597  ad 72 0d
     and #0x1f               ;059a  29 1f
 
@@ -321,28 +337,30 @@ lab_05a6_fa_found:
 lab_05c1_fa_notfnd:
     jmp lab_04be_main_loop  ;05c1  4c be 04
 
-lab_05c4:
+lab_05c4_not_close:
     lda mem_0d72_fa         ;05c4  ad 72 0d
     and #0xf8               ;05c7  29 f8
     cmp #0x28               ;05c9  c9 28
-    bne lab_05da            ;05cb  d0 0d
+    bne lab_05da_loop       ;05cb  d0 0d
 
     ;Command is LISTEN
 
     lda mem_0d73_sa         ;05cd  ad 73 0d
     and #0x6f               ;05d0  29 6f
     cmp #0x6f               ;05d2  c9 6f        0x6f = SECOND | Command
-    bne lab_05da            ;05d4  d0 04
+    bne lab_05da_loop       ;05d4  d0 04
 
     lda #0x80               ;05d6  a9 80
     sta mem_00ff            ;05d8  85 ff
 
-lab_05da:
+lab_05da_loop:
     cli                     ;05da  58
-    jsr sub_06a4_acptr      ;05db  20 a4 06
-    jsr sub_0867            ;05de  20 67 08
-    jmp lab_05da            ;05e1  4c da 05
+    jsr sub_06a4_acptr      ;05db  20 a4 06     A = Read a byte from IEC
+    jsr sub_0867_ieee_out   ;05de  20 67 08     TODO Send byte to IEEE-488 maybe
+    jmp lab_05da_loop       ;05e1  4c da 05     XXX weird; loops forever
+                            ;                   does sub_0867_ieee_out not return sometimes?
 
+;TALK command received on IEC
 lab_05e4_talk:
     cli                     ;05e4  58
     lda #0x34               ;05e5  a9 34
@@ -356,33 +374,42 @@ lab_05e4_talk:
     ora #0x04               ;05f5  09 04        0x04 = IEEE-488 ATN
     sta via_portb           ;05f7  8d 40 e8
 
-lab_05fa:
+lab_05fa_wait:
     lda via_porta             ;05fa  ad 4f e8   VIA Port A (User Port)
     ror a                     ;05fd  6a
-    bcc lab_05fa              ;05fe  90 fa
+    bcc lab_05fa_wait         ;05fe  90 fa      Wait until ATN goes = high?
+
     jsr sub_07ed_datahi       ;0600  20 ed 07
     jsr sub_0861_delay        ;0603  20 61 08
-    jsr sub_07e4_clklo  ;0606  20 e4 07
+    jsr sub_07e4_clklo        ;0606  20 e4 07
 
     ldx #0x0a                 ;0609  a2 0a
 lab_060b:
     dex                       ;060b  ca
-    bmi lab_062f              ;060c  30 21
+    bmi lab_062f              ;060c  30 21      Branch if end of table reached
+
+    ;End of table not yet reached
 
     lda mem_0d72_fa           ;060e  ad 72 0d
     and #0x1f                 ;0611  29 1f
-    cmp mem_0d88_table_fa,x  ;0613  dd 88 0d
+    cmp mem_0d88_table_fa,x   ;0613  dd 88 0d
     bne lab_060b              ;0616  d0 f3
+
+    ;FA matches table
 
     lda mem_0d73_sa           ;0618  ad 73 0d
     and #0x1f                 ;061b  29 1f
-    cmp mem_0d92_table_sa,x  ;061d  dd 92 0d
+    cmp mem_0d92_table_sa,x   ;061d  dd 92 0d
     bne lab_060b              ;0620  d0 e9
 
-    lda mem_0d74_table_count,x  ;0622  bd 74 0d
-    beq lab_0651              ;0625  f0 2a
+    ;SA matches table
 
-    lda mem_0d7e_table_satus,x  ;0627  bd 7e 0d
+    lda mem_0d74_table_count,x;0622  bd 74 0d
+    beq lab_0651              ;0625  f0 2a      Branch if entry in mem_0d74_table_count is zero
+
+    ;mem_0d74_table_count entry is not zero
+
+    lda mem_0d7e_table_satus,x;0627  bd 7e 0d
     sta satus                 ;062a  85 96
 
     jmp lab_0655              ;062c  4c 55 06
@@ -390,37 +417,51 @@ lab_060b:
 lab_062f:
     ldx #0x0a               ;062f  a2 0a
 
-lab_0631:
+lab_0631_try_next:
     dex                     ;0631  ca
-    bpl lab_063c            ;0632  10 08
+    bpl lab_063c_test_slot  ;0632  10 08      Branch if end of table not yet reached
+
+    ;End of table reached
+
     ldy #0x03               ;0634  a0 03
     jsr sub_098b_print_msg  ;0636  20 8b 09   Y=3 TOO MANY FILE OPEN! MAX=10
     jmp lab_04be_main_loop  ;0639  4c be 04
 
-lab_063c:
+lab_063c_test_slot:
     lda mem_0d88_table_fa,x ;063c  bd 88 0d
-    bne lab_0631            ;063f  d0 f0
+    bne lab_0631_try_next   ;063f  d0 f0      Branch if slot in table is taken
+
+    ;Found a free slot in the table
+
     lda mem_0d72_fa         ;0641  ad 72 0d
     and #0x1f               ;0644  29 1f
     sta mem_0d88_table_fa,x ;0646  9d 88 0d
+
     lda mem_0d73_sa         ;0649  ad 73 0d
     and #0x1f               ;064c  29 1f
     sta mem_0d92_table_sa,x ;064e  9d 92 0d
+    ;fall through
 
+;fell through or
+;entry in mem_0d74_table_count is zero
 lab_0651:
     lda #0x00                 ;0651  a9 00
     sta satus                 ;0653  85 96
 
 lab_0655:
     sei                     ;0655  78
-    jsr sub_0908            ;0656  20 08 09
+    jsr sub_0908_ieee488_in ;0656  20 08 09   Read byte from IEEE-488 maybe
     sta mem_00a5_iec_bsour1 ;0659  85 a5
+
     lda #0x01               ;065b  a9 01
     sta mem_00b7            ;065d  85 b7
+
     lda mem_0d74_table_count,x;065f  bd 74 0d
-    beq lab_067c            ;0662  f0 18
+    beq lab_067c_next_byte            ;0662  f0 18
+
     lda mem_0d9c_table_bsour1,x;0664  bd 9c 0d
     pha                     ;0667  48
+
     lda mem_0d7e_table_satus,x;0668  bd 7e 0d
     pha                     ;066b  48
 
@@ -435,16 +476,18 @@ lab_0655:
     pla                     ;0679  68
     sta mem_00a5_iec_bsour1 ;067a  85 a5
 
-lab_067c:
+lab_067c_next_byte:
     cli                     ;067c  58
     jsr sub_07db_clkhi      ;067d  20 db 07
 
-lab_0680:
+lab_0680_wait:
     bit via_porta           ;0680  2c 4f e8   VIA Port A (User Port)
-    bpl lab_0680            ;0683  10 fb
-    jsr sub_072e            ;0685  20 2e 07
+    bpl lab_0680_wait       ;0683  10 fb      Wait until IEC DATA = ?
+
+    jsr sub_072e_iec_out    ;0685  20 2e 07   Send a byte to IEC maybe
     lda mem_0d74_table_count,x;0688  bd 74 0d
     beq lab_0655            ;068b  f0 c8
+
     sei                     ;068d  78
     lda #0x01               ;068e  a9 01
     sta mem_00b7            ;0690  85 b7
@@ -456,8 +499,10 @@ lab_0680:
 
     lda mem_0d9c_table_bsour1,x;069c  bd 9c 0d
     sta mem_00a5_iec_bsour1 ;069f  85 a5
-    jmp lab_067c            ;06a1  4c 7c 06
+    jmp lab_067c_next_byte  ;06a1  4c 7c 06
 
+
+;Read a byte from IEC
 sub_06a4_acptr:
     lda #0x00               ;06a4  a9 00
     sta mem_00b1_iec_count  ;06a6  85 b1
@@ -530,7 +575,7 @@ lab_06fe_acp03a:
     and #0x7f               ;0711  29 7f
     tay                     ;0713  a8
     lda mem_00a5_iec_bsour1 ;0714  a5 a5
-    sta [mem_0001],y        ;0716  91 01
+    sta [strbuf],y        ;0716  91 01
     inc mem_00ff            ;0718  e6 ff
 
 lab_071a:
@@ -547,7 +592,8 @@ lab_0728:
     lda mem_00a5_iec_bsour1 ;072b  a5 a5
     rts                     ;072d  60
 
-sub_072e:
+;Send a byte to IEC maybe
+sub_072e_iec_out:
     bit satus               ;072e  24 96
     bvc lab_073c            ;0730  50 0a      Branch if EOF flag is not set
 
@@ -561,18 +607,22 @@ lab_0737_isr03:
 
 lab_073c:
     lda satus               ;073c  a5 96
-    and #0xbf               ;073e  29 bf
-    beq lab_0748            ;0740  f0 06
+    and #0b10111111         ;073e  29 bf      Mask off EOF error
+    beq lab_0748_no_error   ;0740  f0 06      Branch if no error occurred
+
+    ;An error occurred
+
     jsr sub_08e3_delay      ;0742  20 e3 08   Delays unknown period
     jmp lab_04be_main_loop  ;0745  4c be 04
 
-lab_0748:
-    jsr sub_07e4_clklo ;0748  20 e4 07
+lab_0748_no_error:
+    jsr sub_07e4_clklo      ;0748  20 e4 07
 
+    ;Delay loop
     ldy #0x03               ;074b  a0 03
-lab_074d:
+lab_074d_loop:
     dey                     ;074d  88
-    bne lab_074d            ;074e  d0 fd
+    bne lab_074d_loop       ;074e  d0 fd
 
     ;Set to send data
     lda #0x08               ;0750  a9 08
@@ -584,7 +634,9 @@ lab_0754_isr01:
     bne lab_0754_isr01      ;075a  d0 f8      Debounce
 
     asl a                   ;075c  0a         Shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_0767            ;075d  b0 08
+    bcs lab_0767            ;075d  b0 08      Branch if IEC DATA is high
+
+    ;IEC DATA is low (unexpected)
 
     ldy #0x04               ;075f  a0 04
     jsr sub_098b_print_msg  ;0761  20 8b 09   Y=4 VIC/C64 HOLDING DATA LINE LOW!
@@ -602,6 +654,7 @@ lab_0770_isrhi:
 lab_0773_isrclk:
     jsr sub_07db_clkhi      ;0773  20 db 07
 
+    ;Delay loop
     ldy #0x0a               ;0776  a0 0a
 lab_0778:
     dey                     ;0778  88
@@ -612,11 +665,14 @@ lab_0778:
 
     dec mem_00b1_iec_count  ;0780  c6 b1
     bne lab_0754_isr01      ;0782  d0 d0
+
     lda #0x00               ;0784  a9 00
     sta mem_00b7            ;0786  85 b7
+
     lda #0x04               ;0788  a9 04
     sta via_timer_hi        ;078a  8d 45 e8
     sta via_timer_lo        ;078d  8d 44 e8
+
     lda #0x00               ;0790  a9 00
     sta via_acr             ;0792  8d 4b e8
     lda via_ifr             ;0795  ad 4d e8
@@ -624,11 +680,17 @@ lab_0778:
 lab_0798_wait_dat:
     lda via_ifr             ;0798  ad 4d e8
     and #0x40               ;079b  29 40
-    bne lab_07a5_frmerr     ;079d  d0 06
+    bne lab_07a5_frmerr     ;079d  d0 06        Branch if timer has elapsed
+
+    ;Timer did not elapse
+
     jsr sub_07ff_debpia     ;079f  20 ff 07     Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_0798_wait_dat   ;07a2  b0 f4
+    bcs lab_0798_wait_dat   ;07a2  b0 f4        Branch if IEC DATA = 1
+
+    ;IEC DATA = 0
     rts                     ;07a4  60
 
+;Does something with IEC, ultimately prints "BAD DATA TRANSFER TO VIC/C64" message
 lab_07a5_frmerr:
     txa                     ;07a5  8a
     pha                     ;07a6  48
@@ -638,20 +700,23 @@ lab_07a9:
     jsr sub_07db_clkhi      ;07a9  20 db 07
     jsr sub_0861_delay      ;07ac  20 61 08
     jsr sub_07e4_clklo      ;07af  20 e4 07
+
     lda #0x04               ;07b2  a9 04
     sta via_timer_hi        ;07b4  8d 45 e8
     sta via_timer_lo        ;07b7  8d 44 e8
+
     lda #0x00               ;07ba  a9 00
     sta via_acr             ;07bc  8d 4b e8
     lda via_ifr             ;07bf  ad 4d e8
 
-lab_07c2:
+lab_07c2_wait_dat:
     lda via_ifr             ;07c2  ad 4d e8
     and #0x40               ;07c5  29 40
     bne lab_07d0            ;07c7  d0 07
+
     jsr sub_07ff_debpia     ;07c9  20 ff 07     Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_07c2            ;07cc  b0 f4
-    bcc lab_07d3            ;07ce  90 03
+    bcs lab_07c2_wait_dat   ;07cc  b0 f4        Branch if IEC DATA = 1
+    bcc lab_07d3            ;07ce  90 03        Branch always
 
 lab_07d0:
     dex                     ;07d0  ca
@@ -663,7 +728,6 @@ lab_07d3:
     pla                     ;07d8  68
     tax                     ;07d9  aa
     rts                     ;07da  60
-
 
 ;sipod connects directly to user port
 ;possible connections:
@@ -752,13 +816,15 @@ lab_0830:
     sei                     ;0830  78
     lda #0x3d               ;0831  a9 3d
     sta pia1_e813_crb       ;0833  8d 13 e8
-    ldx mem_0da6            ;0836  ae a6 0d
-    ldy mem_0da7            ;0839  ac a7 0d
+    ldx mem_0da6_save_cinv  ;0836  ae a6 0d
+    ldy mem_0da6_save_cinv+1;0839  ac a7 0d
+
     lda mem_fffe            ;083c  ad fe ff
     cmp #0x6b               ;083f  c9 6b
-    beq lab_0852            ;0841  f0 0f
-    stx mem_0090            ;0843  86 90
-    sty mem_0091            ;0845  84 91
+    beq lab_0852_basic_1    ;0841  f0 0f      Branch if BASIC 1
+
+    stx cinv                ;0843  86 90
+    sty cinv+1              ;0845  84 91
     cli                     ;0847  58
     cmp #0x1b               ;0848  c9 1b
     beq lab_084f            ;084a  f0 03
@@ -767,9 +833,9 @@ lab_0830:
 lab_084f:
     jmp lab_c389            ;084f  4c 89 c3
 
-lab_0852:
-    stx mem_0219            ;0852  8e 19 02
-    sty mem_021a            ;0855  8c 1a 02
+lab_0852_basic_1:
+    stx b1cinv            ;0852  8e 19 02
+    sty b1cinv+1            ;0855  8c 1a 02
     lda satus               ;0858  a5 96
     sta mem_020c            ;085a  8d 0c 02
     cli                     ;085d  58
@@ -783,7 +849,8 @@ lab_0863:
     bne lab_0863            ;0864  d0 fd
     rts                     ;0866  60
 
-sub_0867:
+;Send byte to IEEE-488 maybe
+sub_0867_ieee_out:
     sei                     ;0867  78
     bit mem_00b3            ;0868  24 b3
     bpl lab_0874            ;086a  10 08
@@ -879,10 +946,12 @@ lab_08e8_loop:
     rts                     ;08ed  60
 
 
+;sub_08ee is called only from inside interrupt handler
 sub_08ee:
     jsr sub_07f6_datalo     ;08ee  20 f6 07
     ;Fall through
 
+;sub_08f1 is called only from inside interrupt handler
 sub_08f1:
     jsr sub_07db_clkhi      ;08f1  20 db 07
     ;Fall through
@@ -901,7 +970,8 @@ sub_08f4:
     rts                     ;0907  60
 
 
-sub_0908:
+;Read byte from IEEE-488 maybe
+sub_0908_ieee488_in:
     lda satus               ;0908  a5 96
     bne lab_0948_timeout    ;090a  d0 3c        Branch if not OK
 
@@ -912,9 +982,9 @@ sub_0908:
     ora #0x02               ;0914  09 02        IEEE-488 NRFD out = ?
     sta via_portb           ;0916  8d 40 e8
 
-lab_0919:
+lab_0919_loop:
     lda #0xff               ;0919  a9 ff
-    sta via_timer_hi            ;091b  8d 45 e8
+    sta via_timer_hi        ;091b  8d 45 e8
 
 lab_091e:
     bit via_ifr             ;091e  2c 4d e8
@@ -923,7 +993,7 @@ lab_091e:
     bpl lab_093b            ;0926  10 13
     lda pia1_portb          ;0928  ad 12 e8
     cmp #0xef               ;092b  c9 ef
-    bne lab_0919            ;092d  d0 ea
+    bne lab_0919_loop       ;092d  d0 ea
 
     lda #0x01               ;092f  a9 01        1 = Direction when timeout occurred = writing
     ora satus               ;0931  05 96
@@ -1471,7 +1541,7 @@ mem_0cab_reenter_sipod_msg:
     .byte 0x00              ;0cd1  00          DATA 0x00
     .byte 0x00              ;0cd2  00          DATA 0x00
 
-mem_0cd3:
+mem_0cd3_cmds:
     .ascii "M-R"
     .byte 0
 
@@ -1486,104 +1556,115 @@ mem_0cd3:
 
     .byte 0xff              ;0ce3  ff          DATA 0xff
 
+;Called only from inside interrupt handler
+;Command channel command in [strbuf] parsing/rewriting?
 sub_0ce4:
-    ldy #0x00               ;0ce4  a0 00
-    lda [mem_0001],y        ;0ce6  b1 01
-    cmp #0x49               ;0ce8  c9 49
-    beq lab_0cfa            ;0cea  f0 0e
+    ldy #0                 ;0ce4  a0 00
+    lda [strbuf],y         ;0ce6  b1 01
+    cmp #'I                ;0ce8  c9 49      "I"
+    beq lab_0cfa_equ_0x49_or_0x55   ;0cea  f0 0e
+
     iny                     ;0cec  c8
-    lda [mem_0001],y        ;0ced  b1 01
-    cmp #0x3a               ;0cef  c9 3a
-    bne lab_0d06            ;0cf1  d0 13
+    lda [strbuf],y          ;0ced  b1 01
+    cmp #':                 ;0cef  c9 3a      ":"
+    bne lab_0d06_ne_0x3a    ;0cf1  d0 13
+
+    ;!= 0x3A
     dey                     ;0cf3  88
-    lda [mem_0001],y        ;0cf4  b1 01
-    cmp #0x55               ;0cf6  c9 55
-    bne lab_0d6c            ;0cf8  d0 72
+    lda [strbuf],y          ;0cf4  b1 01
+    cmp #'U                 ;0cf6  c9 55     "U"
+    bne lab_0d6c_ne_0x55    ;0cf8  d0 72
 
-lab_0cfa:
+lab_0cfa_equ_0x49_or_0x55: ;"I" or "U"
     ldx #0x09               ;0cfa  a2 09
+
     lda #0x00               ;0cfc  a9 00
-
-lab_0cfe:
-    sta mem_0d74_table_count,x          ;0cfe  9d 74 0d
+lab_0cfe_loop:
+    sta mem_0d74_table_count,x ;0cfe  9d 74 0d
     dex                     ;0d01  ca
-    bpl lab_0cfe            ;0d02  10 fa
-    bmi lab_0d6c            ;0d04  30 66
+    bpl lab_0cfe_loop       ;0d02  10 fa
+    bmi lab_0d6c_ne_0x55    ;0d04  30 66    Branch always
 
-lab_0d06:
+lab_0d06_ne_0x3a:
     ldx #0x00               ;0d06  a2 00
 
 lab_0d08:
     ldy #0x00               ;0d08  a0 00
 
-lab_0d0a:
-    lda mem_0cd3,x          ;0d0a  bd d3 0c
+lab_0d0a_loop:
+    lda mem_0cd3_cmds,x     ;0d0a  bd d3 0c
     beq lab_0d24            ;0d0d  f0 15
-    bmi lab_0d6c            ;0d0f  30 5b
-    cmp [mem_0001],y        ;0d11  d1 01
+    bmi lab_0d6c_ne_0x55    ;0d0f  30 5b
+    cmp [strbuf],y        ;0d11  d1 01
     bne lab_0d19            ;0d13  d0 04
     iny                     ;0d15  c8
     inx                     ;0d16  e8
-    bpl lab_0d0a            ;0d17  10 f1
+    bpl lab_0d0a_loop       ;0d17  10 f1   Branch always
 
 lab_0d19:
     inx                     ;0d19  e8
-    lda mem_0cd3,x          ;0d1a  bd d3 0c
+    lda mem_0cd3_cmds,x          ;0d1a  bd d3 0c
     bne lab_0d19            ;0d1d  d0 fa
     inx                     ;0d1f  e8
     bpl lab_0d08            ;0d20  10 e6
-    bmi lab_0d6c            ;0d22  30 48
+    bmi lab_0d6c_ne_0x55            ;0d22  30 48
 
 lab_0d24:
     cpx #0x04               ;0d24  e0 04
-    bcc 0x0d56              ;0d26  90 2e
+    bcc lab_0d56            ;0d26  90 2e
 
-lab_0d28:
-    lda [mem_0001],y        ;0d28  b1 01
-    cmp #0x30               ;0d2a  c9 30
+lab_0d28_loop:
+    lda [strbuf],y        ;0d28  b1 01
+    cmp #'0                 ;0d2a  c9 30
     bcc lab_0d32            ;0d2c  90 04
-    cmp #0x3a               ;0d2e  c9 3a
+    cmp #'9+1               ;0d2e  c9 3a
     bcc lab_0d37            ;0d30  90 05
 
 lab_0d32:
     iny                     ;0d32  c8
-    bpl lab_0d28            ;0d33  10 f3
-    bmi lab_0d6c            ;0d35  30 35
+    bpl lab_0d28_loop            ;0d33  10 f3
+    bmi lab_0d6c_ne_0x55            ;0d35  30 35
 
 lab_0d37:
     and #0x0f               ;0d37  29 0f
     sta mem_00ff            ;0d39  85 ff
     iny                     ;0d3b  c8
-    lda [mem_0001],y        ;0d3c  b1 01
-    cmp #0x30               ;0d3e  c9 30
-    bcc 0x0d59              ;0d40  90 17
-    cmp #0x3a               ;0d42  c9 3a
-    bcs 0x0d59              ;0d44  b0 13
+    lda [strbuf],y        ;0d3c  b1 01
+    cmp #'0               ;0d3e  c9 30
+    bcc lab_0d59              ;0d40  90 17
+    cmp #'9+1               ;0d42  c9 3a
+    bcs lab_0d59              ;0d44  b0 13
     lda mem_00ff            ;0d46  a5 ff
     asl a                   ;0d48  0a
     asl a                   ;0d49  0a
     adc mem_00ff            ;0d4a  65 ff
     asl a                   ;0d4c  0a
     sta mem_00ff            ;0d4d  85 ff
-    lda [mem_0001],y        ;0d4f  b1 01
+    lda [strbuf],y        ;0d4f  b1 01
     and #0x0f               ;0d51  29 0f
     adc mem_00ff            ;0d53  65 ff
-    bit mem_0fa9            ;0d55  2c a9 0f
-    bit mem_ffa5            ;0d58  2c a5 ff
-    ldx #0x09               ;0d5b  a2 09
+    .byte 0x2c  ;Skip next two bytes
 
+lab_0d56:
+    lda #0x0f
+    .byte 0x2c  ;Skip next two bytes
+
+lab_0d59:
+    lda 0xff
+
+    ldx #0x09               ;0d5b  a2 09
 lab_0d5d:
-    cmp mem_0d92_table_sa,x          ;0d5d  dd 92 0d
+    cmp mem_0d92_table_sa,x ;0d5d  dd 92 0d
     beq lab_0d67            ;0d60  f0 05
     dex                     ;0d62  ca
     bpl lab_0d5d            ;0d63  10 f8
-    bmi lab_0d6c            ;0d65  30 05
+    bmi lab_0d6c_ne_0x55            ;0d65  30 05  Branch always
 
 lab_0d67:
     lda #0x00               ;0d67  a9 00
-    sta mem_0d74_table_count,x          ;0d69  9d 74 0d
+    sta mem_0d74_table_count,x  ;0d69  9d 74 0d
 
-lab_0d6c:
+lab_0d6c_ne_0x55:
     lda #0x00               ;0d6c  a9 00
     sta mem_00ff            ;0d6e  85 ff
     rts                     ;0d70  60
@@ -1620,11 +1701,10 @@ mem_0d9c_table_bsour1:
 
 
 
-mem_0da6:
-    .byte 0x20              ;0da6  20          DATA 0x20 ' '
+mem_0da6_save_cinv:
+    .word 0x1220
 
-mem_0da7:
-    .byte 0x12              ;0da7  12          DATA 0x12
+;XXX unused?
     .byte 0xa1              ;0da8  a1          DATA 0xa1
     .byte 0x92              ;0da9  92          DATA 0x92
 
@@ -1634,7 +1714,7 @@ mem_0daa:
 mem_0dab:
     .byte 0x20              ;0dab  20          DATA 0x20 ' '
 
-mem_0dac:
+mem_0dac_clydesdale:
     .byte 0xa5              ;0dac  a5          DATA 0xa5
     .byte 0x0d              ;0dad  0d          DATA 0x0d
     .byte 0x20              ;0dae  20          DATA 0x20 ' '
