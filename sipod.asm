@@ -172,10 +172,10 @@ lab_04cc_loop:
 ;IRQ handler in CINV
 lab_04d6_irq_handler:
     lda via_porta           ;04d6  ad 4f e8   VIA Port A (User Port)
-    ror a                   ;04d9  6a         Rotate ATN into carry
-    bcs lab_0527_done       ;04da  b0 4b
+    ror a                   ;04d9  6a         Rotate IEC ATN into carry
+    bcs lab_0527_done       ;04da  b0 4b      Branch if IEC ATN = low
 
-    ;ATN is ?asserted?
+    ;ATN = low
 
     bit mem_00ff            ;04dc  24 ff
     bpl lab_04e6            ;04de  10 06
@@ -270,8 +270,8 @@ lab_054d_wait:
     cmp via_porta           ;0550  cd 4f e8
     bne lab_054d_wait       ;0553  d0 f8      Debounce
 
-    ror a                   ;0555  6a         Rotate ATN into carry
-    bcs lab_055d_atn_hi     ;0556  b0 05      Branch if ATN is high
+    ror a                   ;0555  6a         Rotate IEC ATN into carry
+    bcs lab_055d_atn_hi     ;0556  b0 05      Branch if IEC ATN is high
     dey                     ;0558  88
     bne lab_054d_wait       ;0559  d0 f2
     beq lab_0565            ;055b  f0 08      Branch always
@@ -399,8 +399,8 @@ lab_05e4_talk:
 
 lab_05fa_wait:
     lda via_porta             ;05fa  ad 4f e8   VIA Port A (User Port)
-    ror a                     ;05fd  6a         Rotate ATN into carry
-    bcc lab_05fa_wait         ;05fe  90 fa      Wait until ATN = high
+    ror a                     ;05fd  6a         Rotate IEC ATN into carry
+    bcc lab_05fa_wait         ;05fe  90 fa      Wait until IEC ATN = high
 
     jsr sub_07ed_datahi       ;0600  20 ed 07
     jsr sub_0861_delay        ;0603  20 61 08
@@ -505,9 +505,9 @@ lab_067c_next_byte:
 
 lab_0680_wait:
     bit via_porta           ;0680  2c 4f e8   VIA Port A (User Port)
-    bpl lab_0680_wait       ;0683  10 fb      Wait until IEC DATA = ?
+    bpl lab_0680_wait       ;0683  10 fb      Wait until IEC DATA = high
 
-    jsr sub_072e_iec_out    ;0685  20 2e 07   Send a byte to IEC maybe
+    jsr sub_072e_iec_out    ;0685  20 2e 07   Send a byte to IEC
     lda mem_0d74_table_count,x;0688  bd 74 0d
     beq lab_0655            ;068b  f0 c8
 
@@ -582,17 +582,17 @@ lab_06f1_acp03:
     bne lab_06f1_acp03      ;06f7  d0 f8      Debounce
 
     asl a                   ;06f9  0a         Rotate IEC DATA into carry
-    bpl lab_06f1_acp03      ;06fa  10 f5
+    bpl lab_06f1_acp03      ;06fa  10 f5      Branch if IEC DATA = low
 
     ror mem_00a5_iec_bsour1 ;06fc  66 a5      Rotate received bit into byte
 
 lab_06fe_acp03a:
     lda via_porta           ;06fe  ad 4f e8   VIA Port A (User Port)
     cmp via_porta           ;0701  cd 4f e8
-    bne lab_06fe_acp03a     ;0704  d0 f8
+    bne lab_06fe_acp03a     ;0704  d0 f8      Debounce
 
     asl a                   ;0706  0a         Rotate IEC DATA into carry
-    bmi lab_06fe_acp03a     ;0707  30 f5
+    bmi lab_06fe_acp03a     ;0707  30 f5      Branch if IEC DATA = low
 
     dec mem_00b1_iec_count  ;0709  c6 b1
     bne lab_06f1_acp03      ;070b  d0 e4
@@ -612,7 +612,7 @@ lab_071a:
 
     lda via_porta           ;071e  ad 4f e8     VIA Port A (User Port)
     ror a                   ;0721  6a           Rotate IEC ATN into carry
-    bcs lab_0728            ;0722  b0 04        Branch if ATN = high
+    bcs lab_0728            ;0722  b0 04        Branch if IEC ATN = high
 
     lda #0x80               ;0724  a9 80
     sta mem_00b3            ;0726  85 b3
@@ -622,7 +622,7 @@ lab_0728:
     lda mem_00a5_iec_bsour1 ;072b  a5 a5
     rts                     ;072d  60
 
-;Send a byte to IEC maybe
+;Send a byte to IEC
 sub_072e_iec_out:
     bit satus               ;072e  24 96
     bvc lab_073c            ;0730  50 0a      Branch if EOF flag is not set
@@ -663,10 +663,10 @@ lab_0754_isr01:
     cmp via_porta           ;0757  cd 4f e8
     bne lab_0754_isr01      ;075a  d0 f8      Debounce
 
-    asl a                   ;075c  0a         Shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_0767            ;075d  b0 08      Branch if IEC DATA is high
+    asl a                   ;075c  0a         Shift Carry<-IEC DATA, Bit 7<-IEC CLK
+    bcs lab_0767            ;075d  b0 08      Branch if IEC DATA = high
 
-    ;IEC DATA is low (unexpected)
+    ;IEC DATA = low (unexpected)
 
     ldy #0x04               ;075f  a0 04
     jsr sub_098b_print_msg  ;0761  20 8b 09   Y=4 VIC/C64 HOLDING DATA LINE LOW!
@@ -806,8 +806,9 @@ sub_07f6_datalo:
 sub_07ff_debpia:
     lda via_porta           ;07ff  ad 4f e8     VIA Port A (User Port)
     cmp via_porta           ;0802  cd 4f e8
-    bne sub_07ff_debpia     ;0805  d0 f8
-    asl a                   ;0807  0a           Shifts DATA into CARRY, CLK into bit 7
+    bne sub_07ff_debpia     ;0805  d0 f8        Debounce
+
+    asl a                   ;0807  0a           Shifts IEC DATA into CARRY, IEC CLK into bit 7
     rts                     ;0808  60
 
 ;XXX appears to never be used
@@ -1077,10 +1078,10 @@ lab_0969:
 
 lab_0974_loop:
     bit via_portb           ;0974  2c 40 e8
-    bmi lab_0984            ;0977  30 0b        Loop until IEEE-488 DAV = ?
+    bmi lab_0984            ;0977  30 0b        Branch if IEEE-488 DAV = ?
 
     lda via_porta           ;0979  ad 4f e8     VIA Port A (User Port)
-    lsr a                   ;097c  4a           Rotate ATN->Carry
+    lsr a                   ;097c  4a           Rotate IEC ATN into carry
     bcs lab_0974_loop       ;097d  b0 f5        Loop until IEC ATN=low
 
     jsr sub_07f6_datalo     ;097f  20 f6 07     Set data = low
