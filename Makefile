@@ -2,7 +2,7 @@ all: clean out.bin diff
 
 out.bin:
 	cp -f sipod.asm out.asm
-	as6500 -l -o out.asm
+	as6500 -l -p -w -o out.asm
 	rm -f out.asm
 	aslink out -i
 	srec_cat out.ihx -intel -offset -0x03ff -o out.bin -binary
