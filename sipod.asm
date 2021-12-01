@@ -2,20 +2,18 @@
     .org 0x03ff
 
     strptr = 0x01
-    cinv = 0x90             ;CINV interrupt vector for BASIC 2-4
-    satus = 0x96
+    cinv = 0x90             ;BASIC 2-4 CINV interrupt vector
+    satus = 0x96            ;BASIC 2-4 SATUS Status byte for I/O operations
     mem_00a5_iec_bsour1 = 0xa5
     mem_00b1_iec_count = 0xb1
     mem_00b3 = 0xb3
     mem_00b7 = 0xb7
     mem_00ff = 0xff
-    mem_0fa9 = 0xfa9
-    mem_0100 = 0x100
-    mem_0102 = 0x102
-    mem_020c = 0x20c
-    b1cinv = 0x219          ;CINV interrupt vector for BASIC 1
-    mem_03fc = 0x3fc
-    screen = 0x8000
+    stkbot = 0x100          ;Lowest address of the stack page
+    b1satus = 0x020c        ;BASIC 1 SATUS Status byte for I/O operations
+    b1cinv = 0x0219         ;BASIC 1 CINV interrupt vector
+    timout = 0x03fc         ;BASIC 2-4 Timeout Defeat
+    screen = 0x8000         ;Screen RAM
     b4ready = 0xb3ff        ;BASIC 4 Print READY. and await next BASIC command
     b2ready = 0xc389        ;BASIC 2 Print READY. and await next BASIC command
     b1ready = 0xc38b        ;BASIC 1 Print READY. and await next BASIC command
@@ -30,21 +28,20 @@
     via_portb = 0xe840      ;VIA Port B
     via_porta_ca2 = 0xe841  ;VIA Port A with CA2 handshake (User Port)
     via_ddra = 0xe843       ;VIA DDR A (User Port)
-    via_timer_lo = 0xe844
-    via_timer_hi = 0xe845
+    via_timer_lo = 0xe844   ;VIA Timer (low byte)
+    via_timer_hi = 0xe845   ;VIA Timer (high byte)
     via_acr = 0xe84b        ;VIA ACR
-    mem_e84c = 0xe84c
-    mem_e84e = 0xe84e
-    via_porta = 0xe84f      ;VIA Port A (User Port)
+    via_pcr = 0xe84c        ;VIA PCR
     via_ifr = 0xe84d        ;VIA IFR
-    mem_ffa5 = 0xffa5
-    sub_ffd2 = 0xffd2       ;KERNAL Send a char to the current output device
-    mem_fffe = 0xfffe
+    via_ier = 0xe84e        ;VIA IER
+    via_porta = 0xe84f      ;VIA Port A (User Port)
+    chrout = 0xffd2         ;KERNAL Send a char to the current output device
+    irqvec = 0xfffe         ;6502 IRQ Vector
 
     .word 0x0401 ;PRG file start address
 
 ;65535 SYS 1056 : (C) MG BIGNELL
-    .word lab_041d
+    .word lab_041d                    ;Link to next line
     .word 0xffff                      ;Line number 65535
     .byte 0x9e                        ;SYS
     .ascii " 1056 : (C) MG BIGNELL"   ;1056 = lab_0420
@@ -61,17 +58,20 @@ lab_0420:
     nop
     nop
 
-    lda mem_e84c
-    sta mem_0daa
+    lda via_pcr
+    sta mem_0daa_save_pcr ;Save VIA PCR before any changes
 
-    lda #0x93
-    jsr sub_ffd2
+    lda #0x93             ;CHR$(147) Clear screen
+    jsr chrout
 
-    lda #0x8e
-    jsr sub_ffd2
+    lda #0x8e             ;CHR$(142) Uppercase mode
+    jsr chrout
 
-    lda #0x0e
-    sta mem_e84c
+    lda #0b00001110       ;CB2 = Input negative-edge triggered
+                          ;CB1 = Negative-edge triggered
+                          ;CA2 = High output
+                          ;CA1 = Negative-edge triggered
+    sta via_pcr
 
     ldx #<mem_0a7e_splash
     ldy #>mem_0a7e_splash
@@ -85,7 +85,7 @@ lab_0420:
 lab_0449_splash_loop:
     lda [strptr],y
     beq lab_0457_splash_done
-    jsr sub_ffd2
+    jsr chrout
     iny
     bne lab_0449_splash_loop
     inc strptr+1
@@ -98,9 +98,13 @@ lab_0457_splash_done:
     sty strptr+1
 
     lda #0x00             ;0 = PORTA all inputs
-    sta via_ddra          ;VIA DDR A (User Port)
-    sta via_porta         ;VIA Port A (User Port)
-    sta satus
+    sta via_ddra          ;VIA DDR A (User Port) = All lines as inputs
+    sta via_porta         ;VIA Port A (User Port) =
+                          ;  All lines will output low (GND) when set to output.
+                          ;  PORTA is never changed after this.  DDRA will changed
+                          ;  so each line is either an input (Hi-Z) or a low output.
+                          ;  See the code around sub_07db_clkhi.
+    sta satus             ;SATUS = OK (no error)
     sta mem_0dab
 
     ldx #0x09
@@ -113,42 +117,42 @@ lab_046e_loop:
     dex
     bpl lab_046e_loop
 
-    lda mem_e84c
-    and #0xfe
-    sta mem_e84c
+    lda via_pcr
+    and #0b11111110
+    sta via_pcr
 
     ldx #<lab_04d6_irq_handler
     ldy #>lab_04d6_irq_handler
 
-    lda mem_fffe
+    lda irqvec
     cmp #0x6b
     beq lab_04a3_basic_1  ;Branch if BASIC 1
 
-    lda cinv
+    lda cinv              ;BASIC 2-4 CINV interrupt vector
     sta mem_0da6_save_cinv
-
     lda cinv+1
     sta mem_0da6_save_cinv+1
 
-    stx cinv
+    stx cinv              ;BASIC 2-4 CINV interrupt vector
     sty cinv+1
 
     bne lab_04b5          ;Branch always
 
 lab_04a3_basic_1:
-    lda b1cinv
+    lda b1cinv            ;BASIC 1 CINV interrupt vector
     sta mem_0da6_save_cinv
-
     lda b1cinv+1
     sta mem_0da6_save_cinv+1
 
-    stx b1cinv
+    stx b1cinv            ;BASIC 1 CINV interrupt vector
     sty b1cinv+1
 
 lab_04b5:
     sei
-    lda #0x82
-    sta mem_e84e
+
+    lda #0b10000010       ;Enable interrupts for CA1 only
+    sta via_ier
+
     jsr sub_08f1          ;CLKHI, then UNTALK/UNLISTEN stuff
 
 lab_04be_main_loop:
@@ -162,18 +166,25 @@ lab_04be_main_loop:
 
 lab_04cc_loop:
     lda pia1_portb
-    cmp #0xef
-    bne lab_04cc_loop
-    ;lab_0811 is right before sipod message print
-    jmp lab_0811
+    cmp #0b11101111       ;Check for STOP key
+    bne lab_04cc_loop     ;Loop if STOP key is not pressed
+
+    ;STOP key pressed
+    jmp lab_0811_exit_to_basic
+
 
 ;Start of Interrupt Code ==========================================================================
 
-;IRQ handler in CINV
+;CINV IRQ handler
+;
+;This handler may be entered if the VIA CA1 interrupt fires,
+;indicating that a negative edge (high->low) on ATN was detected.
+;IEC ATN is connected to both CA1 and PA0.
+;
 lab_04d6_irq_handler:
     lda via_porta         ;VIA Port A (User Port)
     ror a                 ;Rotate IEC ATN into carry
-    bcs lab_0527_done     ;Branch if IEC ATN = low
+    bcs lab_0527_done     ;Branch if IEC ATN = high (ATN did not cause this IRQ)
 
     ;ATN = low
 
@@ -192,8 +203,8 @@ lab_04e6:
     bne lab_0502          ;Branch if EOF flag is set
 
     tsx
-    lda mem_0102,x
-    tax                   ;04f4  aa
+    lda stkbot+2,x
+    tax
 
     lda mem_00a5_iec_bsour1
     sta mem_0d9c_table_bsour1,x
@@ -211,15 +222,15 @@ lab_0502:
     inx
     ldy #0xf8
     lda #>lab_0530
-    sta mem_0100,y
+    sta stkbot,y
     dey
     lda #<lab_0530
-    sta mem_0100,y
+    sta stkbot,y
     dey
 
 lab_0515_loop:
-    lda mem_0100,x
-    sta mem_0100,y
+    lda stkbot,x
+    sta stkbot,y
     dex
     dey
     cpy #0xf2
@@ -533,7 +544,7 @@ sub_06a4_acptr:
 
 lab_06ab_acp00a:
     jsr sub_07ff_debpia   ;Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bpl lab_06ab_acp00a
+    bpl lab_06ab_acp00a   ;Wait until CLK = high
 
 lab_06b0_eoiacp:
     lda #0x03
@@ -550,7 +561,8 @@ lab_06c3_acp00:
     bne lab_06d1_acp00b   ;Branch if TIMER 1 elapsed
 
     jsr sub_07ff_debpia   ;Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bmi lab_06c3_acp00
+    bmi lab_06c3_acp00    ;Wait until CLK = low
+
     bpl lab_06ed_acp01    ;Branch always
 
 lab_06d1_acp00b:
@@ -581,8 +593,8 @@ lab_06f1_acp03:
     cmp via_porta
     bne lab_06f1_acp03    ;Debounce
 
-    asl a                 ;Rotate IEC DATA into carry
-    bpl lab_06f1_acp03    ;Branch if IEC DATA = low
+    asl a                 ;Rotate Carry<-DATA, Bit 7<-CLK
+    bpl lab_06f1_acp03    ;Wait until CLK = high
 
     ror mem_00a5_iec_bsour1 ;Rotate received bit into byte
 
@@ -591,8 +603,8 @@ lab_06fe_acp03a:
     cmp via_porta
     bne lab_06fe_acp03a   ;Debounce
 
-    asl a                 ;Rotate IEC DATA into carry
-    bmi lab_06fe_acp03a   ;Branch if IEC DATA = low
+    asl a                 ;Rotate Carry<-DATA, Bit 7<-CLK
+    bmi lab_06fe_acp03a   ;Wait until CLK = low
 
     dec mem_00b1_iec_count
     bne lab_06f1_acp03
@@ -629,11 +641,11 @@ sub_072e_iec_out:
 
 lab_0732_isr02:
     jsr sub_07ff_debpia   ;Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_0732_isr02
+    bcs lab_0732_isr02    ;Wait until DATA = low
 
 lab_0737_isr03:
     jsr sub_07ff_debpia   ;Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bcc lab_0737_isr03
+    bcc lab_0737_isr03    ;Wait until DATA = high
 
 lab_073c:
     lda satus
@@ -715,9 +727,8 @@ lab_0798_wait_dat:
     ;Timer did not elapse
 
     jsr sub_07ff_debpia   ;Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_0798_wait_dat ;Branch if IEC DATA = 1
+    bcs lab_0798_wait_dat ;Wait until DATA = low
 
-    ;IEC DATA = 0
     rts
 
 ;Does something with IEC, ultimately prints "BAD DATA TRANSFER TO VIC/C64" message
@@ -745,7 +756,8 @@ lab_07c2_wait_dat:
     bne lab_07d0
 
     jsr sub_07ff_debpia   ;Debounce VIA PORTA, shift Carry<-DATA, Bit 7<-CLK
-    bcs lab_07c2_wait_dat ;Branch if IEC DATA = 1
+    bcs lab_07c2_wait_dat ;Wait until DATA = low
+
     bcc lab_07d3          ;Branch always
 
 lab_07d0:
@@ -759,43 +771,52 @@ lab_07d3:
     tax
     rts
 
-;sipod connects directly to user port
-;possible connections:
+;SIPOD connects the IEC Bus directly to the User Port
 ;
-;iec port            user port (VIA DDRA / PORTA)
+;Each IEC line is directly wired to multiple User Port pins.
 ;
-;2 gnd black         : a gnd
-;3 atn yellow        : b=ca1, c=pa0
-;4 blu clk           : h=pa4, j=pa5, k=pa6       matches sub_07db_clkhi
-;5 red data          : e=pa2, f=pa3, l=pa7       matches sub_07ed_datahi
-
-;PA7 DATA
-;PA6 CLK
+;IEC Bus    User Port (VIA PORTA)
+;2 GND      A=GND
+;3 ATN      B=CA1, C=PA0
+;4 CLK      H=PA4, J=PA5, K=PA6
+;5 DATA     E=PA2, F=PA3, L=PA7
+;
+;PA7 DATA   (DATA is read/written on this pin)
+;PA6 CLK    (CLK is read/written from this pin)
 ;PA5 CLK
 ;PA4 CLK
 ;PA3 DATA
 ;PA2 DATA
 ;PA1
-;PA0 ATN (also to CA1 ATN)
+;PA0 ATN    (ATN level is read from this pin)
+;CA1 ATN    (ATN change is detected by this pin)
 
+;Set IEC CLK line high
+;Sets CLK pins to input, allowing IEC bus to be pulled up to 5V
 sub_07db_clkhi:
     lda via_ddra          ;VIA DDR A (User Port)
     and #0b10001111       ;CLK (PA6,PA5,PA4) = input, others unchanged
     sta via_ddra
     rts
 
+;Set IEC CLK line low
+;Sets CLK pins to output, holding IEC bus to GND
 sub_07e4_clklo:
     lda via_ddra          ;VIA DDR A (User Port)
     ora #0b01110000       ;CLK (PA6,PA5,PA4) = output, others unchanged
     sta via_ddra
     rts
 
+;Set IEC DAT line high
+;Sets DAT pins to input, allowing IEC bus to be pulled up to 5V
 sub_07ed_datahi:
     lda via_ddra          ;VIA DDR A (User Port)
     and #0b01110011       ;DATA (PA7,PA3,PA2) = input, others unchanged
     sta via_ddra
     rts
 
+;Set IEC DAT line low
+;Sets DAT pins to output, holding IEC bus to GND
 sub_07f6_datalo:
     lda via_ddra          ;VIA DDR A (User Port)
     ora #0b10001100       ;DATA (PA7,PA3,PA2) = output, others unchanged
@@ -815,7 +836,6 @@ sub_07ff_debpia:
 lab_0809_w1ms:
     txa
     ldx #0xb8
-
 lab_080c:
     dex
     bne lab_080c
@@ -823,39 +843,46 @@ lab_080c:
     rts
 
 ;
-lab_0811:
+;Exit to BASIC prompt
+;Branched to when STOP key is pressed
+;
+lab_0811_exit_to_basic:
     ldy #0x00
 
 ;Print re-enter sipod message
 lab_0813_loop:
     lda mem_0cab_reenter_sipod_msg,y
     beq lab_081e
-    jsr sub_ffd2
+    jsr chrout
     iny
     bne lab_0813_loop
 
 lab_081e:
-    lda #0x7f
-    sta mem_e84e
-    lda mem_0daa
-    sta mem_e84c
-    cmp #0x0e
+    lda #0b01111111       ;Enable all VIA interrupt flags but disable IRQs
+    sta via_ier
+
+    lda mem_0daa_save_pcr
+    sta via_pcr           ;Restore VIA PCR before changes were made
+
+    cmp #0b00001110
     bne lab_0830
-    jsr sub_ffd2
+    jsr chrout
 
 lab_0830:
     sei
     lda #0x3d
     sta pia1_e813_crb
+
     ldx mem_0da6_save_cinv
     ldy mem_0da6_save_cinv+1
 
-    lda mem_fffe
+    lda irqvec
     cmp #0x6b
     beq lab_0852_basic_1  ;Branch if BASIC 1
 
     stx cinv
     sty cinv+1
+
     cli
 
     cmp #0x1b
@@ -869,8 +896,10 @@ lab_084f_basic_2:
 lab_0852_basic_1:
     stx b1cinv
     sty b1cinv+1
+
     lda satus
-    sta mem_020c
+    sta b1satus           ;BASIC 1 SATUS Status byte for I/O operations
+
     cli
     jmp b1ready           ;BASIC 1 Print READY. and await next BASIC command
 
@@ -926,7 +955,7 @@ lab_0897_wait:
     lda #0x34
     sta pia2_crb
 
-lab_08a1:
+lab_08a1_no_stop:
     lda #0xff
     sta via_timer_hi
 
@@ -949,13 +978,17 @@ sub_08b1:
     rts
 
 lab_08c1:
-    bit mem_03fc
+    bit timout            ;BASIC 2-4 Timeout Defeat
+                          ;If bit 7 set, ST is not set for timeout after .065 seconds delay.
     bpl sub_08d3
+
     lda pia1_portb
-    cmp #0xef
-    bne lab_08a1
+    cmp #0b11101111
+    bne lab_08a1_no_stop
+
+    ;STOP key pressed
     jsr sub_08d3
-    jmp lab_0811
+    jmp lab_0811_exit_to_basic
 
 
 sub_08d3:
@@ -1024,7 +1057,7 @@ lab_0919_loop:
 lab_091e:
     bit via_ifr
     bvc lab_0951
-    lda mem_03fc
+    lda timout
     bpl lab_093b
     lda pia1_portb
     cmp #0xef
@@ -1567,12 +1600,9 @@ mem_0cab_reenter_sipod_msg:
     .ascii "RE-ENTER SIPOD WITH:-"
     .byte 0x0d, 0x0d, 0x0d
     .ascii " RUN"
+    .byte 0x91, 0x91, 0x91, 0x0d, 0
 
-    .byte 0x91              ;0ccc  91          DATA 0x91
-    .byte 0x91              ;0ccd  91          DATA 0x91
-    .byte 0x91              ;0cce  91          DATA 0x91
-    .byte 0x0d              ;0ccf  0d          DATA 0x0d
-    .byte 0x00              ;0cd0  00          DATA 0x00
+    ;XXX appears unused
     .byte 0x00              ;0cd1  00          DATA 0x00
     .byte 0x00              ;0cd2  00          DATA 0x00
 
@@ -1760,7 +1790,7 @@ mem_0da6_save_cinv:
     .byte 0xa1              ;0da8  a1          DATA 0xa1
     .byte 0x92              ;0da9  92          DATA 0x92
 
-mem_0daa:
+mem_0daa_save_pcr:
     .byte 0xa1              ;0daa  a1          DATA 0xa1
 
 mem_0dab:
