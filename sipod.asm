@@ -790,6 +790,9 @@ lab_07d3:
 ;PA1
 ;PA0 ATN    (ATN level is read from this pin)
 ;CA1 ATN    (ATN change is detected by this pin)
+;
+;In addition to the connections above, there is a direct
+;connection between User Port Pin M (CB2) and Pin 11 (GRAPHIC).
 
 ;Set IEC CLK line high
 ;Sets CLK pins to input, allowing IEC bus to be pulled up to 5V
