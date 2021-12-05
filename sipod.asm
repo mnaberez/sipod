@@ -1,5 +1,6 @@
-    .area CODE1 (ABS)
-    .org 0x03ff
+;SIPOD
+;Reverse-engineered source code
+;Assembles with AS6500 (part of Alan R. Baldwin's ASXXXX cross-assemblers package)
 
     strptr = 0x01
     cinv = 0x90             ;BASIC 2-4 CINV interrupt vector
@@ -20,7 +21,7 @@
     pia1_porta = 0xe810
     pia1_cra = 0xe811
     pia1_portb = 0xe812     ;PIA 1 Port B
-    pia1_e813_crb = 0xe813
+    pia1_crb = 0xe813
     pia2_porta = 0xe820     ;PIA 2 Port A IEEE-488 Data Bus Input
     pia2_cra = 0xe821
     pia2_portb = 0xe822     ;PIA 2 Port B IEEE-488 Data Bus Output
@@ -37,6 +38,9 @@
     via_porta = 0xe84f      ;VIA Port A (User Port)
     chrout = 0xffd2         ;KERNAL Send a char to the current output device
     irqvec = 0xfffe         ;6502 IRQ Vector
+
+    .area sipod (abs)
+    .org 0x03ff
 
     .word 0x0401 ;PRG file start address
 
@@ -67,10 +71,14 @@ lab_0420:
     lda #0x8e             ;CHR$(142) Uppercase mode
     jsr chrout
 
-    lda #0b00001110       ;CB2 = Input negative-edge triggered
-                          ;CB1 = Negative-edge triggered
-                          ;CA2 = High output
-                          ;CA1 = Negative-edge triggered
+    lda #0b00001110       ;PCR7=0 \ CB2 interrupt input mode:
+                          ;PCR6=0   Set IFR3 on negative transition of CB2
+                          ;PCR5=0 / Reading or writing PORT B clears IFR3
+                          ;PCR4=0 IFR4 set on neg transition of CB1, cleared by R/W PORT B
+                          ;PCR3=1 \
+                          ;PCR2=1  CA2 manual output mode: CA2 held high
+                          ;PCR1=1 /
+                          ;PCR0=0 CA1 interrupt flag set on negative transition of CA1
     sta via_pcr
 
     ldx #<mem_0a7e_splash
@@ -78,10 +86,10 @@ lab_0420:
     stx strptr
     sty strptr+1
 
-    lda #0x3c
-    sta pia1_e813_crb
+    lda #0b00111100
+    sta pia1_crb          ;TODO CB2=cass1 motor, CB1=crt retrace detection
 
-    ldy #0x00
+    ldy #0
 lab_0449_splash_loop:
     lda [strptr],y
     beq lab_0457_splash_done
@@ -97,7 +105,7 @@ lab_0457_splash_done:
     stx strptr
     sty strptr+1
 
-    lda #0x00             ;0 = PORTA all inputs
+    lda #0                ;0 = PORTA all inputs
     sta via_ddra          ;VIA DDR A (User Port) = All lines as inputs
     sta via_porta         ;VIA Port A (User Port) =
                           ;  All lines will output low (GND) when set to output.
@@ -107,7 +115,7 @@ lab_0457_splash_done:
     sta satus             ;SATUS = OK (no error)
     sta mem_0dab
 
-    ldx #0x09
+    ldx #9
 lab_046e_loop:
     sta mem_0d74_table_count,x
     sta mem_0d7e_table_satus,x
@@ -118,7 +126,14 @@ lab_046e_loop:
     bpl lab_046e_loop
 
     lda via_pcr
-    and #0b11111110
+    and #0b11111110       ;PCR7=1 \
+                          ;PCR6=1  CB2 manual output mode: CB2 held high
+                          ;PCR5=1 /
+                          ;PCR4=1 IFR4 will be set on positive transition of CB1
+                          ;PCR3=1 \
+                          ;PCR2=1  CA2 manual output mode: CA2 held high
+                          ;PCR1=1 /
+                          ;PCR0=0 CA1 interrupt flag set on negative transition of CA1
     sta via_pcr
 
     ldx #<lab_04d6_irq_handler
@@ -127,6 +142,8 @@ lab_046e_loop:
     lda irqvec
     cmp #0x6b
     beq lab_04a3_basic_1  ;Branch if BASIC 1
+
+    ;BASIC 2-4
 
     lda cinv              ;BASIC 2-4 CINV interrupt vector
     sta mem_0da6_save_cinv
@@ -138,6 +155,7 @@ lab_046e_loop:
 
     bne lab_04b5          ;Branch always
 
+;BASIC 1
 lab_04a3_basic_1:
     lda b1cinv            ;BASIC 1 CINV interrupt vector
     sta mem_0da6_save_cinv
@@ -150,14 +168,14 @@ lab_04a3_basic_1:
 lab_04b5:
     sei
 
-    lda #0b10000010       ;Enable interrupts for CA1 only
+    lda #0b10000010       ;Enable VIA interrupts for CA1 only (IEC ATN)
     sta via_ier
 
     jsr sub_08f1          ;CLKHI, then UNTALK/UNLISTEN stuff
 
 lab_04be_main_loop:
     sei
-    lda #0x00
+    lda #0
     sta mem_0d72_fa
     sta mem_0d73_sa
     sta mem_00b7
@@ -257,6 +275,7 @@ lab_0530:
     sei
     sta mem_0d72_fa
     jsr sub_0867_ieee_out ;Send byte to IEEE-488
+
     lda mem_0d72_fa
     cmp #0x3f             ;0x3f = UNLISTEN
     beq lab_0545_untlk_unlst
@@ -288,7 +307,7 @@ lab_054d_wait:
     beq lab_0565          ;Branch always
 
 lab_055d_atn_hi:
-    lda #0x00
+    lda #0
     sta mem_0d73_sa
     cli
     beq lab_0570          ;Branch always
@@ -307,7 +326,7 @@ lab_0570:
     beq lab_05e4_talk
 
     lda via_portb
-    ora #0x04             ;0x04 = IEEE-488 ATN
+    ora #4                ;0x04 = IEEE-488 ATN
     sta via_portb
 
     lda mem_0d73_sa
@@ -326,7 +345,7 @@ lab_058c_try_next:
 
     ;End of table reached
 
-    ldy #0x05             ;Y=5 FILE NOT FOUND IN INTERNAL TABLE
+    ldy #5                ;Y=5 FILE NOT FOUND IN INTERNAL TABLE
     jsr sub_098b_print_msg
     jmp lab_04be_main_loop
 
@@ -347,7 +366,7 @@ lab_05a6_fa_found:
     cmp mem_0d92_table_sa,x
     bne lab_058c_try_next
 
-    lda #0x00
+    lda #0
     sta mem_0d74_table_count,x
     sta mem_0d7e_table_satus,x
     sta mem_0d88_table_fa,x
@@ -398,14 +417,14 @@ lab_05da_loop:
 lab_05e4_talk:
     cli
     lda #0x34
-    sta pia2_cra
+    sta pia2_cra          ;TODO CA2=IEEE NDAC out, CA1=IEEE ATN in
 
     lda via_portb
     and #0b11111101
     sta via_portb
 
     lda via_portb
-    ora #0x04             ;0x04 = IEEE-488 ATN
+    ora #4                ;0x04 = IEEE-488 ATN
     sta via_portb
 
 lab_05fa_wait:
@@ -457,7 +476,7 @@ lab_0631_try_next:
 
     ;End of table reached
 
-    ldy #0x03
+    ldy #3
     jsr sub_098b_print_msg;Y=3 TOO MANY FILE OPEN! MAX=10
     jmp lab_04be_main_loop
 
@@ -479,7 +498,7 @@ lab_063c_test_slot:
 ;fell through or
 ;entry in mem_0d74_table_count is zero
 lab_0651:
-    lda #0x00
+    lda #0
     sta satus
 
 lab_0655:
@@ -487,7 +506,7 @@ lab_0655:
     jsr sub_0908_ieee_in  ;Read byte from IEEE-488
     sta mem_00a5_iec_bsour1
 
-    lda #0x01
+    lda #1
     sta mem_00b7
 
     lda mem_0d74_table_count,x
@@ -523,9 +542,9 @@ lab_0680_wait:
     beq lab_0655
 
     sei
-    lda #0x01
+    lda #1
     sta mem_00b7
-    lda #0x00
+    lda #0
     sta mem_0d74_table_count,x
 
     lda mem_0d7e_table_satus,x
@@ -538,7 +557,7 @@ lab_0680_wait:
 
 ;Read a byte from IEC
 sub_06a4_acptr:
-    lda #0x00
+    lda #0
     sta mem_00b1_iec_count
     jsr sub_07db_clkhi
 
@@ -547,13 +566,13 @@ lab_06ab_acp00a:
     bpl lab_06ab_acp00a   ;Wait until CLK = high
 
 lab_06b0_eoiacp:
-    lda #0x03
+    lda #3
     sta via_timer_hi
     sta via_timer_lo
-    lda #0x00
+    lda #0
     sta via_acr
     jsr sub_07ed_datahi
-    lda via_ifr
+    lda via_ifr           ;XXX this read seems unnecessary
 
 lab_06c3_acp00:
     lda via_ifr
@@ -568,7 +587,7 @@ lab_06c3_acp00:
 lab_06d1_acp00b:
     lda mem_00b1_iec_count
     beq lab_06dd_acp00c
-    ldy #0x02             ;Y=2 BAD DATA RECEIVED FROM VIC/C64
+    ldy #2                ;Y=2 BAD DATA RECEIVED FROM VIC/C64
     jsr sub_098b_print_msg
     jmp lab_04be_main_loop
 
@@ -585,7 +604,7 @@ lab_06dd_acp00c:
 
 ;Do the byte transfer
 lab_06ed_acp01:
-    lda #0x08
+    lda #8
     sta mem_00b1_iec_count
 
 lab_06f1_acp03:
@@ -619,7 +638,7 @@ lab_06fe_acp03a:
     inc mem_00ff
 
 lab_071a:
-    lda #0x00
+    lda #0
     sta mem_00b3
 
     lda via_porta         ;VIA Port A (User Port)
@@ -661,13 +680,13 @@ lab_0748_no_error:
     jsr sub_07e4_clklo
 
     ;Delay loop
-    ldy #0x03
+    ldy #3
 lab_074d_loop:
     dey
     bne lab_074d_loop
 
     ;Set to send data
-    lda #0x08
+    lda #8
     sta mem_00b1_iec_count
 
 lab_0754_isr01:
@@ -680,7 +699,7 @@ lab_0754_isr01:
 
     ;IEC DATA = low (unexpected)
 
-    ldy #0x04
+    ldy #4
     jsr sub_098b_print_msg;Y=4 VIC/C64 HOLDING DATA LINE LOW!
     jmp lab_04be_main_loop
 
@@ -708,14 +727,14 @@ lab_0778:
     dec mem_00b1_iec_count
     bne lab_0754_isr01
 
-    lda #0x00
+    lda #0
     sta mem_00b7
 
-    lda #0x04
+    lda #4
     sta via_timer_hi
     sta via_timer_lo
 
-    lda #0x00
+    lda #0
     sta via_acr
     lda via_ifr
 
@@ -735,18 +754,18 @@ lab_0798_wait_dat:
 lab_07a5_frmerr:
     txa
     pha
-    ldx #0x08
+    ldx #8
 
 lab_07a9:
     jsr sub_07db_clkhi
     jsr sub_0861_delay
     jsr sub_07e4_clklo
 
-    lda #0x04
+    lda #4
     sta via_timer_hi
     sta via_timer_lo
 
-    lda #0x00
+    lda #0
     sta via_acr
     lda via_ifr
 
@@ -765,7 +784,7 @@ lab_07d0:
     bne lab_07a9
 
 lab_07d3:
-    ldy #0x01
+    ldy #1
     jsr sub_098b_print_msg;Y=1 BAD DATA TRANSFER TO VIC/C64
     pla
     tax
@@ -850,7 +869,7 @@ lab_080c:
 ;Branched to when STOP key is pressed
 ;
 lab_0811_exit_to_basic:
-    ldy #0x00
+    ldy #0
 
 ;Print re-enter sipod message
 lab_0813_loop:
@@ -869,12 +888,21 @@ lab_081e:
 
     cmp #0b00001110
     bne lab_0830
+
     jsr chrout
 
 lab_0830:
     sei
-    lda #0x3d
-    sta pia1_e813_crb
+    lda #0b00111101       ;CRB7=0
+                          ;CRB6=0
+                          ;CRB5=1 \
+                          ;CRB4=1   CB2 Manual output set high (= cass #1 motor off)
+                          ;CRB3=1 /
+                          ;CRB2=1
+                          ;CRB1=0 \ CB1 active transition = negative (screen retrace in)
+                          ;CRB0=1 / IRQB enabled on active transition of CB1
+
+    sta pia1_crb          ;TODO CB2=cass1 motor, CB1=crt retrace detection
 
     ldx mem_0da6_save_cinv
     ldy mem_0da6_save_cinv+1
@@ -889,13 +917,16 @@ lab_0830:
     cli
 
     cmp #0x1b
-    beq lab_084f_basic_2
+    beq lab_084f_basic_2  ;Branch if BASIC 2
 
+    ;BASIC 4
     jmp b4ready           ;BASIC 4 Print READY. and await next BASIC command
 
+;BASIC 2
 lab_084f_basic_2:
     jmp b2ready           ;BASIC 2 Print READY. and await next BASIC command
 
+;BASIC 1
 lab_0852_basic_1:
     stx b1cinv
     sty b1cinv+1
@@ -908,7 +939,7 @@ lab_0852_basic_1:
 
 
 sub_0861_delay:
-    ldy #0x04
+    ldy #4
 
 lab_0863:
     dey
@@ -931,11 +962,11 @@ lab_0874:
     bvc lab_087d          ;Branch if EOF flag is not set
 
     lda #0x34
-    sta pia1_cra
+    sta pia1_cra          ;TODO CA2=blank screen (non-CRTC), IEEE EOI out, CA1=cass #1 read
 
 lab_087d:
     lda #0x3c
-    sta pia2_crb
+    sta pia2_crb          ;TODO CB2=IEEE DAV out, CB1=IEEE SRQ in
 
     lda via_portb
     and #0x41
@@ -956,7 +987,7 @@ lab_0897_wait:
     bvc lab_0897_wait
 
     lda #0x34
-    sta pia2_crb
+    sta pia2_crb         ;TODO CB2=IEEE DAV out, CB1=IEEE SRQ in
 
 lab_08a1_no_stop:
     lda #0xff
@@ -973,11 +1004,13 @@ lab_08a6_wait:
 ;pia2_crb=0x3c, pia2_portb=0xff, pia1_cra=0x3c
 sub_08b1:
     lda #0x3c
-    sta pia2_crb
+    sta pia2_crb          ;TODO CB2=IEEE DAV out, CB1=IEEE SRQ in
+
     lda #0xff
     sta pia2_portb        ;IEEE-488 data bus output
+
     lda #0x3c
-    sta pia1_cra
+    sta pia1_cra          ;TODO CA2=blank screen (non-CRTC), IEEE EOI out, CA1=cass #1 read
     rts
 
 lab_08c1:
@@ -995,20 +1028,20 @@ lab_08c1:
 
 
 sub_08d3:
-    lda #0x01             ;0x01 = Direction when timeout occurred = writing
+    lda #1                ;0x01 = Direction when timeout occurred = writing
     sta satus
 
     jsr sub_08b1          ;pia2_crb=0x3c, pia2_portb=0xff, pia1_cra=0x3c
 
     lda via_portb
-    ora #0x06
+    ora #6
     sta via_portb
     rts
 
 
 ;Delays unknown period
 sub_08e3_delay:
-    lda #0x00
+    lda #0
     sta mem_0d71_delay_cnt
 lab_08e8_loop:
     dec mem_0d71_delay_cnt
@@ -1029,13 +1062,13 @@ sub_08f1:
 ;Called after UNTALK or UNLISTEN command is received from IEC
 sub_08f4_untlk_unlst:
     lda #0x3c
-    sta pia2_cra
+    sta pia2_cra          ;TODO CA2=IEEE NDAC out, CA1=IEEE ATN in
 
     lda via_portb
-    ora #0x06
+    ora #6
     sta via_portb
 
-    lda #0x00             ;SATUS = OK
+    lda #0                ;SATUS = OK
     sta satus
     sta mem_00b7
     rts
@@ -1047,10 +1080,10 @@ sub_0908_ieee_in:
     bne lab_0948_timeout  ;Branch if not OK
 
     lda #0x34
-    sta pia2_cra
+    sta pia2_cra          ;TODO CA2=IEEE NDAC out, CA1=IEEE ATN in
 
     lda via_portb
-    ora #0x02             ;IEEE-488 NRFD out = ?
+    ora #2                ;IEEE-488 NRFD out = ?
     sta via_portb
 
 lab_0919_loop:
@@ -1066,12 +1099,12 @@ lab_091e:
     cmp #0xef
     bne lab_0919_loop
 
-    lda #0x01             ;1 = Direction when timeout occurred = writing
+    lda #1                ;1 = Direction when timeout occurred = writing
     ora satus
     sta satus
 
     lda #0x3c
-    sta pia2_crb
+    sta pia2_crb          ;TODO CB2=IEEE DAV out, CB1=IEEE SRQ in
     rts
 
 lab_093b:
@@ -1080,10 +1113,10 @@ lab_093b:
     sta via_portb
 
     lda #0x34
-    sta pia2_cra
+    sta pia2_cra          ;TODO CA2=IEEE NDAC out, CA1=IEEE ATN in
 
 lab_0948_timeout:
-    lda #0x02             ;2 = Timeout error
+    lda #2                ;2 = Timeout error
     ora satus
     sta satus
 
@@ -1109,8 +1142,9 @@ lab_0969:
     lda pia2_porta        ;IEEE-488 data bus input
     eor #0xff
     pha
+
     lda #0x3c
-    sta pia2_cra
+    sta pia2_cra          ;TODO CA2=IEEE NDAC out, CA1=IEEE ATN in
 
 lab_0974_loop:
     bit via_portb
@@ -1125,7 +1159,7 @@ lab_0974_loop:
 
 lab_0984:
     lda #0x34
-    sta pia2_cra
+    sta pia2_cra          ;TODO CA2=IEEE NDAC out, CA1=IEEE ATN in
     pla
     rts
 
@@ -1133,7 +1167,7 @@ lab_0984:
 sub_098b_print_msg:
     txa
     pha
-    ldx #0x00
+    ldx #0
 
 lab_098f:
     dey
@@ -1738,7 +1772,7 @@ lab_0d56:
 lab_0d59:
     lda mem_00ff
 
-    ldx #0x09
+    ldx #9
 lab_0d5d_loop:
     cmp mem_0d92_table_sa,x
     beq lab_0d67_sa_match
@@ -1747,11 +1781,11 @@ lab_0d5d_loop:
     bmi lab_0d6c_done
 
 lab_0d67_sa_match:
-    lda #0x00
+    lda #0
     sta mem_0d74_table_count,x
 
 lab_0d6c_done:
-    lda #0x00
+    lda #0
     sta mem_00ff
     rts
 
