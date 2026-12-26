@@ -9,7 +9,7 @@ out.bin:
 	rm -f out.hlr out.hex out.rel
 
 diff: out.bin
-	echo "70a8101d734d7056722ba6178eefe50bc4abfeea" > original.sha1
+	echo "589653708fafdf0cb3846efe288b40dd9b7d4ad8" > original.sha1
 	openssl sha1 out.bin | cut -d ' ' -f 2 > out.sha1
 	diff original.sha1 out.sha1
 

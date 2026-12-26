@@ -113,7 +113,7 @@ lab_0457_splash_done:
                           ;  so each line is either an input (Hi-Z) or a low output.
                           ;  See the code around sub_07db_clkhi.
     sta satus             ;SATUS = OK (no error)
-    sta mem_0dab
+    sta mem_0dab_msg_rvs
 
     ldx #9
 lab_046e_loop:
@@ -1183,7 +1183,7 @@ lab_099a_loop:
     inx
     lda mem_09b4_msgs,x
     beq lab_09a9
-    eor mem_0dab
+    eor mem_0dab_msg_rvs
     sta screen,y
     iny
     bne lab_099a_loop
@@ -1191,9 +1191,9 @@ lab_099a_loop:
 lab_09a9:
     pla
     tax
-    lda mem_0dab
+    lda mem_0dab_msg_rvs
     eor #0x80
-    sta mem_0dab
+    sta mem_0dab_msg_rvs
     rts
 
 mem_09b4_msgs:
@@ -1789,60 +1789,33 @@ lab_0d6c_done:
     sta mem_00ff
     rts
 
+;The program file ends here.  The RAM that immediately follows is used for variables:
 
-mem_0d71_delay_cnt:
-    .byte 0x20              ;0d71  20          DATA 0x20 ' '
+;Start of Variables ===============================================================================
 
+mem_0d71_delay_cnt:     .blkb 1   ;Loop counter for sub_08e3_delay_2321_us
 
-mem_0d72_fa:
-    .byte 0x12              ;0d72  12          DATA 0x12
-
-mem_0d73_sa:
-    .byte 0xac              ;0d73  ac          DATA 0xac
-
-
+mem_0d72_fa:            .blkb 1   ;Primary address byte last received from IEC under ATN
+                                  ;  (0x20+device = LISTEN, 0x40+device = TALK, 0x3f = UNLISTEN, 0x5f = UNTALK)
+mem_0d73_sa:            .blkb 1   ;Secondary address byte last received from IEC under ATN
+                                  ;  (0x60+sa = SECOND, 0xe0+sa = CLOSE, 0xf0+sa = OPEN)
 
 ;5 tables, all cleared to 0 on startup
+;10 entries, one per file.  An entry is claimed on TALK and freed on CLOSE.
+mem_0d74_table_count:   .blkb 10  ;Nonzero = entry is holding a saved read-ahead byte
+mem_0d7e_table_satus:   .blkb 10  ;SATUS that goes with the saved read-ahead byte (0x00 = OK, 0x40 = EOF)
+mem_0d88_table_fa:      .blkb 10  ;Device number (0 = entry is free)
+mem_0d92_table_sa:      .blkb 10  ;Secondary address (0-15)
+mem_0d9c_table_bsour1:  .blkb 10  ;The saved read-ahead byte
 
-mem_0d74_table_count:
-    .byte 0x92, 0xbf, 0x92, 0x20, 0x12, 0xa1, 0x92, 0xa1, 0x20, 0xa5
+mem_0da6_save_cinv:     .blkb 2   ;The CINV interrupt vector as it was on entry; restored on exit
+                        .blkb 2   ;Unused
 
-mem_0d7e_table_satus:
-    .byte 0x0d, 0x20, 0x20, 0xa7, 0x20, 0xa1, 0xa1, 0xa1, 0x20, 0x12
+mem_0daa_save_pcr:      .blkb 1   ;The VIA PCR as it was on entry; restored on exit
 
-mem_0d88_table_fa:
-    .byte 0x20, 0x92, 0x20, 0x12, 0xbc, 0xbe, 0x92, 0x20, 0xa1, 0x12
+mem_0dab_msg_rvs:       .blkb 1   ;Video mode for the next error message shown by sub_098b_print_msg
+                                  ;  0x00 = normal, 0x80 = reverse.  Toggles each time a message is shown.
 
-mem_0d92_table_sa:
-    .byte 0xa1, 0x92, 0x20, 0x12, 0xbc, 0xbe, 0x92, 0x20, 0xa1, 0x20
-
-mem_0d9c_table_bsour1:
-    .byte 0x20, 0x12, 0xbc, 0xbe, 0x92, 0x20, 0xa1, 0x12, 0xa1, 0x92
-
-
-mem_0da6_save_cinv:
-    .word 0x1220
-
-;XXX unused?
-    .byte 0xa1              ;0da8  a1          DATA 0xa1
-    .byte 0x92              ;0da9  92          DATA 0x92
-
-mem_0daa_save_pcr:
-    .byte 0xa1              ;0daa  a1          DATA 0xa1
-
-mem_0dab:
-    .byte 0x20              ;0dab  20          DATA 0x20 ' '
-
-;Buffer for string to send to the command channel of a device
-;The string can be up to 128 bytes long but there are fewer
-;than 128 bytes below.  The bytes below are just garbage and
-;happen to contain some of the text from then splash screen.
-mem_0dac_cmdbuf:
-    .byte 0xa5, 0x0d, 0x20, 0x20, 0xa7, 0x20, 0x20, 0x20
-    .byte 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20
-    .byte 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20
-    .byte 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20
-    .byte 0x20, 0xa5, 0x0d, 0x20, 0x20, 0xa7, 0x20, 0x37
-    .byte 0x20, 0xc3, 0x4c, 0x59, 0x44, 0x45, 0x53, 0x44
-    .byte 0x41, 0x4c, 0x45, 0x20, 0xc3, 0x4c, 0x4f, 0x53
-    .byte 0x45, 0x2c, 0x20, 0x20, 0x20, 0x20, 0x20
+mem_0dac_cmdbuf = .               ;Buffer for string to send to the command channel of a device.
+                                  ;  The string can be up to 128 bytes long.  The buffer is the RAM
+                                  ;  from here on.
