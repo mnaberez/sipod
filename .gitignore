@@ -1,6 +1,6 @@
 *.bin
+*.hex
 *.hlr
-*.ihx
 *.lst
 *.rel
 *.rst
