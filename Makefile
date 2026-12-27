@@ -9,7 +9,7 @@ out.bin:
 	rm -f out.hlr out.hex out.rel
 
 list: out.bin
-	cat $(NAME).lst
+	cat out.lst
 
 diff: out.bin
 	echo "589653708fafdf0cb3846efe288b40dd9b7d4ad8" > original.sha1
