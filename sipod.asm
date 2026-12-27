@@ -64,7 +64,7 @@
                             ;SIPOD:    Bit 7 set = last IEC byte was received with ATN low
 
     pcntr = 0xb7            ;Normally: Cassette
-                            ;SIPOD:    Nonzero = byte read from IEEE-488 is waiting to go to IEC
+                            ;SIPOD:    1 = a byte read from IEEE-488 is waiting to be sent to IEC, 0 = none
 
     lofbuf = 0xff           ;Normally: Byte before the number to string buffer
                             ;SIPOD:    Bit 7 set = capturing a command string
@@ -81,6 +81,8 @@
 
     .word 0x0401 ;PRG file start address
 
+;BASIC Program ====================================================================================
+
 ;65535 SYS 1056 : (C) MG BIGNELL
     .word lab_041d_basic_end                    ;Link to next line
     .word 0xffff                      ;Line number 65535
@@ -91,6 +93,8 @@ lab_041d_basic_end:
     .byte 0                           ;End of BASIC line
     .byte 0                           ;End of BASIC program
     nop                   ;Padding; never executed
+
+;Startup ==========================================================================================
 
 ;Entry point from SYS 1056
 lab_0420_start:
@@ -164,15 +168,15 @@ lab_0457_splash_done:
     sta satus             ;SATUS = OK (no error)
     sta mem_0dab_msg_rvs  ;Error messages start out in normal (not reverse) video
 
-    ;Clear the table of saved read-ahead bytes
+    ;Clear the read-ahead buffers
 
     ldx #9
 lab_046e_loop:
-    sta mem_0d74_table_count,x
-    sta mem_0d7e_table_satus,x
-    sta mem_0d88_table_fa,x
-    sta mem_0d92_table_sa,x
-    sta mem_0d9c_table_bsour1,x
+    sta mem_0d74_rabuf_full,x
+    sta mem_0d7e_rabuf_satus,x
+    sta mem_0d88_rabuf_fa,x
+    sta mem_0d92_rabuf_sa,x
+    sta mem_0d9c_rabuf_byte,x
     dex
     bpl lab_046e_loop
 
@@ -219,13 +223,15 @@ lab_04b5_cinv_set:
 
     jsr sub_08f1_reset    ;Release IEC CLK, set IEEE-488 bus idle, SATUS = OK
 
+;Main Loop ========================================================================================
+
 ;Idle loop: wait for an IEC ATN interrupt or the STOP key
 lab_04be_main_loop:
     sei
     lda #0
     sta mem_0d72_fa
     sta mem_0d73_sa
-    sta pcntr             ;No byte from IEEE-488 is waiting to be sent to IEC
+    sta pcntr             ;pcntr = 0: no byte from IEEE-488 is waiting to be sent to IEC
     sta lofbuf            ;Not capturing a command channel string
     cli
 
@@ -239,7 +245,7 @@ lab_04cc_loop:
     jmp lab_0811_exit_to_basic
 
 
-;Start of Interrupt Code ==========================================================================
+;Interrupt Code ===================================================================================
 
 ;CINV IRQ handler
 ;
@@ -265,7 +271,8 @@ lab_04d6_irq_handler:
 
     jsr sub_07f6_datalo   ;Answer the ATN right away (DATA = low) because
                           ;parsing takes a while
-    jsr sub_0ce4_parse_cmd ;Parse command channel string in [usrpok+1]
+    jsr sub_0ce4_parse_cmd ;Discard any read-ahead bytes that the disk
+                          ;command in [usrpok+1] has made stale
 
 lab_04e6_no_cmd_str:
     lda pcntr
@@ -273,7 +280,8 @@ lab_04e6_no_cmd_str:
                           ;be sent to IEC
 
     ;ATN interrupted a TALK.  Save the byte that was read from
-    ;IEEE-488 but not sent to the VIC/C64.
+    ;IEEE-488 but not sent to the VIC/C64.  The IEEE-488 device will
+    ;not send it again.  See lab_0655_talk_loop.
 
     lda satus
     and #0b10111111       ;Mask off EOF flag
@@ -283,16 +291,16 @@ lab_04e6_no_cmd_str:
     tsx
     lda stkbot+2,x        ;A = X register of the interrupted code.  It was
                           ;in the TALK loop (see lab_0655_talk_loop) where X
-                          ;is the index of the current file in the table.
+                          ;is the index of the current file's read-ahead buffer.
     tax
 
     lda bsour
-    sta mem_0d9c_table_bsour1,x
+    sta mem_0d9c_rabuf_byte,x
 
     lda satus
-    sta mem_0d7e_table_satus,x ;Save the status that goes with it (OK or EOF)
+    sta mem_0d7e_rabuf_satus,x ;Save the status that goes with it (OK or EOF)
 
-    inc mem_0d74_table_count,x ;Mark this entry as holding a saved byte
+    inc mem_0d74_rabuf_full,x ;Mark the read-ahead buffer as full
 
 ;ATN means the VIC/C64 is starting a new IEC command, so the main code
 ;(everything outside this handler) must abandon what it was doing.
@@ -380,9 +388,7 @@ lab_0527_done:
     rti                   ;If ATN was low, RTI "returns" to lab_0530_atn_cmd.
                           ;Otherwise, returns to the interrupted code.
 
-;End of Interrupt Code ============================================================================
-
-;Start of ATN Command Handling ====================================================================
+;ATN Command Handling =============================================================================
 
 ;IEC ATN has just gone low.  The RTI of the interrupt handler lands
 ;here with an empty stack.  This code never returns.
@@ -464,28 +470,28 @@ lab_0570_dispatch:
 
 ;
 ;CLOSE command received on IEC (hi nib; low nib = secondary addr)
-;Free the file's table entry.  Searches from the last entry down.
+;Free the file's read-ahead buffer.  Searches from the last one down.
 ;
-    ldx #10               ;10 entries in the table
+    ldx #10               ;10 read-ahead buffers
 
 lab_058c_try_next:
     dex
-    bpl lab_0597_test_slot
+    bpl lab_0597_test_rabuf
 
-    ;End of table reached
+    ;All 10 have been checked
 
     ldy #5                ;Y=5 FILE NOT FOUND IN INTERNAL TABLE
-                          ;Quirk: only reached when entry 0 matches the device
+                          ;Quirk: only reached when read-ahead buffer 0 matches the device
                           ;number but not the secondary address
     jsr sub_098b_print_msg
     jmp lab_04be_main_loop
 
-lab_0597_test_slot:
+lab_0597_test_rabuf:
     lda mem_0d72_fa
     and #0x1f             ;A = device number
 
 lab_059c_loop:
-    cmp mem_0d88_table_fa,x
+    cmp mem_0d88_rabuf_fa,x
     beq lab_05a6_fa_found
     dex
     bpl lab_059c_loop
@@ -494,17 +500,17 @@ lab_059c_loop:
 lab_05a6_fa_found:
     lda mem_0d73_sa
     and #0x1f             ;A = secondary address (0-15)
-    cmp mem_0d92_table_sa,x
+    cmp mem_0d92_rabuf_sa,x
     bne lab_058c_try_next ;Device matches but SA does not; keep looking
 
-    ;Found the entry for this device and secondary address.  Free it.
+    ;Found the read-ahead buffer for this device and secondary address.  Free it.
 
     lda #0
-    sta mem_0d74_table_count,x
-    sta mem_0d7e_table_satus,x
-    sta mem_0d88_table_fa,x
-    sta mem_0d92_table_sa,x
-    sta mem_0d9c_table_bsour1,x
+    sta mem_0d74_rabuf_full,x
+    sta mem_0d7e_rabuf_satus,x
+    sta mem_0d88_rabuf_fa,x
+    sta mem_0d92_rabuf_sa,x
+    sta mem_0d9c_rabuf_byte,x
 
 lab_05c1_fa_notfnd:
     jmp lab_04be_main_loop
@@ -531,6 +537,11 @@ lab_05c4_not_close:
 ;Command received from IEC is LISTEN for device 8-15
 ;and Secondary Address is the Command Channel (15)
 ;
+    ;A disk command can change what a file will send next, which makes
+    ;the read-ahead byte held for that file wrong (see mem_0cd3_cmds).
+    ;Capture the command string as it is relayed so it can be inspected
+    ;when it ends.
+
     lda #0x80             ;Bit 7 = capturing, bits 6-0 = 0 bytes captured
     sta lofbuf            ;acptr will also store each byte in mem_0dac_cmdbuf
 
@@ -574,102 +585,143 @@ lab_05fa_wait:
     jsr sub_0861_delay_33_us
     jsr sub_07e4_clklo    ;Pull IEC CLK low (talker present, not ready to send)
 
-    ;Find the table entry for this device number and secondary
-    ;address.  X = index of the entry from here on.
+    ;Find the read-ahead buffer for this device number and secondary
+    ;address.  X = its index from here on.
 
-    ldx #10               ;10 entries in the table
+    ldx #10               ;10 read-ahead buffers
 lab_060b_find_loop:
     dex
-    bmi lab_062f_not_found ;Branch if end of table reached
-
-    ;End of table not yet reached
+    bmi lab_062f_not_found ;Branch if all 10 have been checked
 
     lda mem_0d72_fa
     and #0x1f
-    cmp mem_0d88_table_fa,x
+    cmp mem_0d88_rabuf_fa,x
     bne lab_060b_find_loop
 
-    ;FA matches table
+    ;Device number matches
 
     lda mem_0d73_sa
     and #0x1f
-    cmp mem_0d92_table_sa,x
+    cmp mem_0d92_rabuf_sa,x
     bne lab_060b_find_loop
 
-    ;SA matches table
+    ;Secondary address matches
 
-    lda mem_0d74_table_count,x
-    beq lab_0651_no_saved ;Branch if the entry is not holding a saved byte
+    lda mem_0d74_rabuf_full,x
+    beq lab_0651_rabuf_empty ;Branch if the read-ahead buffer is empty
 
-    ;Entry is holding a byte that was read from IEEE-488 but not sent
+    ;The read-ahead buffer holds a byte that was read from IEEE-488 but not sent
     ;to IEC before the last TALK was interrupted
 
-    lda mem_0d7e_table_satus,x
-    sta satus             ;Restore the status that was saved with it (OK or EOF)
+    lda mem_0d7e_rabuf_satus,x
+    sta satus             ;Restore the status that goes with it (OK or EOF)
 
     jmp lab_0655_talk_loop
 
-;No entry for this device number and secondary address
-;Find a free entry (device number = 0) and claim it
+;No read-ahead buffer for this device number and secondary address
+;Find a free one (device number = 0) and claim it
 lab_062f_not_found:
-    ldx #10               ;10 entries in the table
+    ldx #10               ;10 read-ahead buffers
 
 lab_0631_try_next:
     dex
-    bpl lab_063c_test_slot
+    bpl lab_063c_test_rabuf
 
-    ;End of table reached
+    ;All 10 have been checked
 
     ldy #3
     jsr sub_098b_print_msg ;Y=3 TOO MANY FILE OPEN! MAX=10
     jmp lab_04be_main_loop
 
-lab_063c_test_slot:
-    lda mem_0d88_table_fa,x
-    bne lab_0631_try_next ;Branch if slot in table is taken
+lab_063c_test_rabuf:
+    lda mem_0d88_rabuf_fa,x
+    bne lab_0631_try_next ;Branch if this read-ahead buffer is taken
 
-    ;Found a free slot in the table
+    ;Found a free read-ahead buffer
 
     lda mem_0d72_fa
     and #0x1f
-    sta mem_0d88_table_fa,x
+    sta mem_0d88_rabuf_fa,x
 
     lda mem_0d73_sa
     and #0x1f
-    sta mem_0d92_table_sa,x
+    sta mem_0d92_rabuf_sa,x
     ;fall through
 
 ;fell through or
-;the entry is not holding a saved byte
-lab_0651_no_saved:
+;the read-ahead buffer is empty
+lab_0651_rabuf_empty:
     lda #0
     sta satus
 
-;Relay bytes from IEEE-488 to IEC.  X = index of the file's table entry.
+;Relay bytes from IEEE-488 to IEC.
+;
+;X = index of the file's read-ahead buffer.  It was set by the search above
+;and must stay in X for the whole loop: the interrupt handler takes it
+;from the interrupted X register to know where to save the byte.
+;
+;After sending a byte, this loop reads the next one from IEEE-488
+;right away, before knowing if the VIC/C64 wants it.  If the VIC/C64
+;sends UNTALK instead, that byte must be buffered or it is lost.
+;
+;The IEC protocol forces this read-ahead on IEEE-488.  The IEC talker
+;(SIPOD) goes first: it releases CLK to say it is ready to send.  The
+;IEC listener (VIC/C64) waits for that before it releases DATA to say
+;it wants the byte, so SIPOD cannot find out if the byte is wanted
+;before saying it is ready.  Once DATA is released, the IEC talker
+;(SIPOD) must start sending the byte within about 200 microseconds, or
+;else the VIC/C64 will take the delay to mean EOI (this is the last
+;byte).  A read from IEEE-488 can take far longer than that, so SIPOD
+;must already have the byte when it releases CLK.
+;
+;Example: 
+;
+;  A file on IEEE-488 device 8 contains "ABC".  The VIC/C64 has it
+;  open with secondary address 2 and does GET#2,A$ twice.
+;
+;  For each GET#2, the VIC/C64 does this on IEC:
+;    1. Pulls ATN low, sends 0x48 (TALK device 8) and 0x62 (secondary address 2)
+;    2. Releases ATN high, receives one byte from the drive
+;    3. Pulls ATN low, sends 0x5f (UNTALK), releases ATN high
+;
+;  VIC/C64 sends   SIPOD does
+;  -------------   ----------------------------------------------------
+;  TALK            Reads "A" from IEEE-488.  Sends "A" to IEC.
+;                  Reads "B" from IEEE-488.  The drive is now at "C".
+;
+;  UNTALK          "B" was never sent.  The interrupt handler saves "B"
+;                  in the read-ahead buffer for this file.
+;
+;  TALK            Reads "C" from IEEE-488.  Finds "B" in the buffer, so
+;                  sends "B" to IEC and keeps "C" in the buffer instead.
+;
+;  UNTALK          "C" stays in the buffer for the next TALK.
+;
 lab_0655_talk_loop:
     sei
-    jsr sub_0908_ieee_in  ;Read byte from IEEE-488 before the VIC/C64 asks for it
+    jsr sub_0908_ieee_in        ;Read byte from IEEE-488 before the VIC/C64 asks for it
     sta bsour
 
-    lda #1
-    sta pcntr             ;A byte from IEEE-488 is waiting to be sent to IEC
+    lda #1                      ;1 = a byte from IEEE-488 is waiting to be sent to IEC
+    sta pcntr
 
-    lda mem_0d74_table_count,x
-    beq lab_067c_next_byte ;Branch if there is no saved byte to send first
+    lda mem_0d74_rabuf_full,x
+    beq lab_067c_next_byte      ;Branch if the read-ahead buffer is empty
 
-    ;Send the saved byte first.  Keep the byte just read in the table.
+    ;Send the byte in the read-ahead buffer first.  Put the byte just
+    ;read in the read-ahead buffer in its place.
 
-    lda mem_0d9c_table_bsour1,x
+    lda mem_0d9c_rabuf_byte,x
     pha
 
-    lda mem_0d7e_table_satus,x
+    lda mem_0d7e_rabuf_satus,x
     pha
 
     lda bsour
-    sta mem_0d9c_table_bsour1,x
+    sta mem_0d9c_rabuf_byte,x
 
     lda satus
-    sta mem_0d7e_table_satus,x
+    sta mem_0d7e_rabuf_satus,x
 
     pla
     sta satus
@@ -686,26 +738,26 @@ lab_0680_wait:
 
     jsr sub_072e_iec_out  ;Send a byte to IEC (with EOI if EOF is set in SATUS)
                           ;Does not return if SATUS has an error other than EOF
-    lda mem_0d74_table_count,x
-    beq lab_0655_talk_loop ;Branch if no byte is in the table: read the next one
+    lda mem_0d74_rabuf_full,x
+    beq lab_0655_talk_loop ;Branch if the read-ahead buffer is empty: read the next byte
 
-    ;Now send the byte that was kept in the table without reading another
+    ;Now send the byte in the read-ahead buffer without reading another
 
     sei
     lda #1
-    sta pcntr             ;A byte from IEEE-488 is waiting to be sent to IEC
+    sta pcntr             ;pcntr = 1: a byte from IEEE-488 is waiting to be sent to IEC
     lda #0
-    sta mem_0d74_table_count,x ;Entry no longer holds a saved byte
+    sta mem_0d74_rabuf_full,x ;The read-ahead buffer is now empty
 
-    lda mem_0d7e_table_satus,x
+    lda mem_0d7e_rabuf_satus,x
     sta satus
 
-    lda mem_0d9c_table_bsour1,x
+    lda mem_0d9c_rabuf_byte,x
     sta bsour
     jmp lab_067c_next_byte
 
-;End of ATN Command Handling ======================================================================
 
+;IEC Bus Routines =================================================================================
 
 ;Read a byte from IEC
 ;Follows ACPTR in the VIC-20/C64 KERNAL (label suffixes are its label names)
@@ -897,7 +949,7 @@ lab_0778_delay_51_us:
     bne lab_0754_isr01
 
     lda #0
-    sta pcntr             ;No byte from IEEE-488 is waiting to be sent to IEC
+    sta pcntr             ;pcntr = 0: no byte from IEEE-488 is waiting to be sent to IEC
 
     ;Wait up to about 1 ms for the listener to
     ;acknowledge the byte by pulling DATA low
@@ -1038,6 +1090,8 @@ lab_080c_loop:
     tax
     rts
 
+;Exit to BASIC ====================================================================================
+
 ;
 ;Exit to BASIC prompt
 ;Branched to when STOP key is pressed
@@ -1115,7 +1169,10 @@ lab_0852_basic_1:
     jmp b1ready           ;BASIC 1 Print READY. and await next BASIC command
 
 
+;Delay (33 us) ====================================================================================
+
 ;Delay 33 microseconds (33 cycles including the JSR and RTS).  Destroys Y.
+;Used for IEC timing
 sub_0861_delay_33_us:
     ldy #4
 
@@ -1124,6 +1181,8 @@ lab_0863_loop:
     bne lab_0863_loop
     rts
 
+
+;IEEE-488 Write ===================================================================================
 
 ;Send the byte in bsour to IEEE-488
 ;Returns with interrupts disabled
@@ -1227,7 +1286,10 @@ sub_08d3_wr_timeout:
     rts
 
 
+;Delay (2321 us) ==================================================================================
+
 ;Delay 2321 microseconds (2321 cycles including the JSR and RTS)
+;Used for IEC timing
 sub_08e3_delay_2321_us:
     lda #0
     sta mem_0d71_delay_cnt
@@ -1236,6 +1298,8 @@ lab_08e8_loop:
     bne lab_08e8_loop
     rts
 
+
+;IEEE-488 Bus Idle ================================================================================
 
 ;Called from the interrupt handler when IEC ATN goes low
 ;Pull IEC DATA low (tells the VIC/C64 a device is present), then
@@ -1262,9 +1326,11 @@ sub_08f4_untlk_unlst:
 
     lda #0                ;SATUS = OK
     sta satus
-    sta pcntr             ;No byte from IEEE-488 is waiting to be sent to IEC
+    sta pcntr             ;pcntr = 0: no byte from IEEE-488 is waiting to be sent to IEC
     rts
 
+
+;IEEE-488 Read ====================================================================================
 
 ;Read byte from IEEE-488 into A
 ;Called with interrupts disabled
@@ -1368,6 +1434,8 @@ lab_0984_dav_hi:
     pla
     rts
 
+;Error Messages ===================================================================================
+
 ;Show an error message on the top line of the screen
 ;Y=message number
 sub_098b_print_msg:
@@ -1406,30 +1474,26 @@ lab_09a9_done:
     sta mem_0dab_msg_rvs  ;Toggle normal/reverse video for the next message
     rts
 
-;Each message is terminated with a zero byte
 mem_09b4_msgs:
-;Y=1
-    .ascii "***  BAD DATA TRANSFER TO VIC/C64  ***"
+    .ascii "***  BAD DATA TRANSFER TO VIC/C64  ***"     ;Y=1
     .byte 0
 
-;Y=2
-    .ascii "*** BAD DATA RECEIVED FROM VIC/C64 ***"
+    .ascii "*** BAD DATA RECEIVED FROM VIC/C64 ***"     ;Y=2
     .byte 0
 
-;Y=3
-    .ascii "*** TOO MANY FILES OPEN!  MAX = 10 ***"
+    .ascii "*** TOO MANY FILES OPEN!  MAX = 10 ***"     ;Y=3
     .byte 0
 
-;Y=4
-    .ascii "*** VIC/C64 HOLDING DATA LINE LOW! ***"
+    .ascii "*** VIC/C64 HOLDING DATA LINE LOW! ***"     ;Y=4
     .byte 0
 
-;Y=5
-    .ascii "** FILE NOT FOUND IN INTERNAL TABLE **"
+    .ascii "** FILE NOT FOUND IN INTERNAL TABLE **"     ;Y=5
     .byte 0
 
     ;Unused
     .byte 0, 0, 0, 0, 0, 0, 0
+
+;Splash Screen ====================================================================================
 
 mem_0a7e_splash:
 ;
@@ -1525,6 +1589,8 @@ mem_0a7e_splash:
     .byte 0x49, 0x4f, 0x4e, 0x20, 0xd2, 0x45, 0x46, 0x3a
     .byte 0x20, 0x31, 0x39, 0x34, 0x00
 
+;Exit Message =====================================================================================
+
 ;Message printed when exiting to BASIC
 ;Leaves the cursor so that RETURN after READY. lands on " RUN"
 mem_0cab_reenter_sipod_msg:
@@ -1537,31 +1603,30 @@ mem_0cab_reenter_sipod_msg:
     ;Unused
     .byte 0, 0
 
+;IEEE-488 Read-ahead Buffer Management ============================================================
+
 ;Disk commands that change what a channel will send next.  A byte that
 ;was read ahead from that channel before the command is no longer the
 ;next byte, so it must be discarded.  ("I" and "U:" are checked separately)
 mem_0cd3_cmds:
     .ascii "M-R"                      ;"M-R"CHR$(addrlo);CHR$(addrhi);CHR$(count)
-                                      ;  Channel 15 will send the memory contents
-    .byte 0 ;End of string
-
+    .byte 0                           ;  Channel 15 will send the memory contents
+    
     .ascii "B-P"                      ;"B-P:";channel;position
-                                      ;  Channel will send from the new position
-    .byte 0 ;End of string
+    .byte 0                           ;  Channel will send from the new position
 
     .ascii "B-R"                      ;"B-R:";channel;drive;track;block
-                                      ;  Channel will send the block just read
-    .byte 0 ;End of string
-
+    .byte 0                           ;  Channel will send the block just read
+     
     .ascii "U1:"                      ;"U1:";channel;drive;track;block
-                                      ;  Same as B-R
-    .byte 0 ;End of string
+    .byte 0                           ;  Same as B-R
 
     .byte 0xff ;End of table
 
+;Parse the command channel string in [usrpok+1] in order to discard any
+;read-ahead bytes that the disk command has made stale.
+;Also turns off capturing (lofbuf = 0) because the command string has ended.
 ;Called only from inside interrupt handler
-;Parse command channel string in [usrpok+1]
-;Discards saved read-ahead bytes that a disk command has made stale
 sub_0ce4_parse_cmd:
     ;Is the first character "I"?
     ldy #0
@@ -1588,12 +1653,12 @@ sub_0ce4_parse_cmd:
     ;First character is "U" and second character is ":"
 
 ;String starts with "I" or starts with "U:"
-;Discard the saved bytes for all files
+;The drive is initialized or reset, so empty the read-ahead buffers of all files
 lab_0cfa_i_or_ucolon:
     ldx #9
     lda #0
 lab_0cfe_loop:
-    sta mem_0d74_table_count,x
+    sta mem_0d74_rabuf_full,x
     dex
     bpl lab_0cfe_loop
     bmi lab_0d6c_done     ;Branch always
@@ -1683,10 +1748,10 @@ lab_0d56_mem_read:
 lab_0d59_one_digit:
     lda lofbuf
 
-;Discard the saved byte for secondary address A (device number is not checked)
+;Empty the read-ahead buffer for secondary address A (device number is not checked)
     ldx #9
 lab_0d5d_loop:
-    cmp mem_0d92_table_sa,x
+    cmp mem_0d92_rabuf_sa,x
     beq lab_0d67_sa_match
     dex
     bpl lab_0d5d_loop
@@ -1694,16 +1759,18 @@ lab_0d5d_loop:
 
 lab_0d67_sa_match:
     lda #0
-    sta mem_0d74_table_count,x
+    sta mem_0d74_rabuf_full,x
 
 lab_0d6c_done:
     lda #0
-    sta lofbuf
+    sta lofbuf            ;Stop capturing.  Without this, sub_06a4_acptr would keep
+                          ;storing every later byte received from IEC, and every
+                          ;ATN would parse the string again.
     rts
 
 ;The program file ends here.  The RAM that immediately follows is used for variables:
 
-;Start of Variables ===============================================================================
+;Variables ========================================================================================
 
 mem_0d71_delay_cnt:     .blkb 1   ;Loop counter for sub_08e3_delay_2321_us
 
@@ -1712,13 +1779,14 @@ mem_0d72_fa:            .blkb 1   ;Primary address byte last received from IEC u
 mem_0d73_sa:            .blkb 1   ;Secondary address byte last received from IEC under ATN
                                   ;  (0x60+sa = SECOND, 0xe0+sa = CLOSE, 0xf0+sa = OPEN)
 
-;5 tables, all cleared to 0 on startup
-;10 entries, one per file.  An entry is claimed on TALK and freed on CLOSE.
-mem_0d74_table_count:   .blkb 10  ;Nonzero = entry is holding a saved read-ahead byte
-mem_0d7e_table_satus:   .blkb 10  ;SATUS that goes with the saved read-ahead byte (0x00 = OK, 0x40 = EOF)
-mem_0d88_table_fa:      .blkb 10  ;Device number (0 = entry is free)
-mem_0d92_table_sa:      .blkb 10  ;Secondary address (0-15)
-mem_0d9c_table_bsour1:  .blkb 10  ;The saved read-ahead byte
+;IEEE-488 read-ahead buffers (see lab_0655_talk_loop).  There are 10, one
+;per file, claimed on TALK and freed on CLOSE.  All are cleared to 0 on
+;startup.  The program's error messages call this the "internal table".
+mem_0d74_rabuf_full:    .blkb 10  ;Nonzero = holding a read-ahead byte, 0 = empty
+mem_0d7e_rabuf_satus:   .blkb 10  ;SATUS that goes with the read-ahead byte (0x00 = OK, 0x40 = EOF)
+mem_0d88_rabuf_fa:      .blkb 10  ;Device number of the file (0 = this read-ahead buffer is free)
+mem_0d92_rabuf_sa:      .blkb 10  ;Secondary address of the file (0-15)
+mem_0d9c_rabuf_byte:    .blkb 10  ;The read-ahead byte
 
 mem_0da6_save_cinv:     .blkb 2   ;The CINV interrupt vector as it was on entry; restored on exit
                         .blkb 2   ;Unused
