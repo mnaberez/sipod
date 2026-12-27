@@ -1,4 +1,4 @@
-all: clean out.bin diff
+all: clean out.bin list diff
 
 out.bin:
 	cp -f sipod.asm out.asm
@@ -7,6 +7,9 @@ out.bin:
 	aslink -i out
 	srec_cat out.hex -intel -offset -0x03ff -o out.bin -binary
 	rm -f out.hlr out.hex out.rel
+
+list: out.bin
+	cat $(NAME).lst
 
 diff: out.bin
 	echo "589653708fafdf0cb3846efe288b40dd9b7d4ad8" > original.sha1
